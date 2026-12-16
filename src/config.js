@@ -13,6 +13,11 @@ module.exports = {
   // Sandbox par défaut ; en production : https://api.saspay.me/api/v1
   SASPAY_BASE_URL: (process.env.SASPAY_BASE_URL || 'https://sandbox-api.saspay.me/api/v1').replace(/\/$/, ''),
   SASPAY_SECRET_KEY: process.env.SASPAY_SECRET_KEY || '',
+  // ADD_ON = frais ajoutés au client ; DEDUCTED = frais pris en charge par le marchand.
+  SASPAY_FEE_CHARGE_MODE:
+    String(process.env.SASPAY_FEE_CHARGE_MODE || 'DEDUCTED').toUpperCase() === 'ADD_ON'
+      ? 'ADD_ON'
+      : 'DEDUCTED',
   // URL publique du site (utilisée pour le return_url des paiements hébergés)
   APP_BASE_URL: (process.env.APP_BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, ''),
 };

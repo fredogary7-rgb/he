@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { pool } = require('../db');
 const { COUNTRY_NAMES, WITHDRAWAL_SERVICES, WITHDRAWAL_RULES } = require('../countries');
 const { notifyUser, notifyAdmins } = require('../notify');
-const { APP_BASE_URL, SASPAY_SECRET_KEY } = require('../config');
+const { APP_BASE_URL, SASPAY_SECRET_KEY, SASPAY_FEE_CHARGE_MODE } = require('../config');
 const {
   DEPOSIT_COUNTRIES,
   getCountry,
@@ -272,15 +272,20 @@ router.get('/deposit/quote', async (req, res) => {
         currency: cfg.currency,
       });
     }
-    // Nous envoyons toujours fee_charge_mode=ADD_ON : le devis doit refléter ce mode.
-    const total = amount + calc.fee;
+    // Le mode configuré (DEDUCTED par défaut) détermine ce que paie réellement le client.
+    const mode = SASPAY_FEE_CHARGE_MODE;
+    const total = mode === 'ADD_ON' ? amount + calc.fee : amount;
     return res.json({
       available: true,
       amount,
       fee: calc.fee,
-      mode: 'ADD_ON',
+      mode,
       total: Math.round(total * 100) / 100,
-      net: amount,
+      net:
+        mode === 'ADD_ON'
+          ? amount
+          : Math.round((amount - calc.fee) * 100) / 100,
+      absorbed: mode !== 'ADD_ON',
       currency: calc.currency || cfg.currency,
       percent: calc.percent,
       minFee: calc.minFee,
@@ -425,6 +430,7 @@ router.post('/deposit', async (req, res) => {
         phone: p,
         customer_name: fullName,
         customer_email: emailClean,
+        fee_charge_mode: SASPAY_FEE_CHARGE_MODE,
       };
       const ins = await pool.query(
         "INSERT INTO transactions (user_id, type, amount, status, reference, details) VALUES ($1, 'deposit', $2, 'pending', $3, $4) RETURNING id",
@@ -451,7 +457,7 @@ router.post('/deposit', async (req, res) => {
         returnUrl: `${APP_BASE_URL}/depot?ref=${encodeURIComponent(reference)}`,
         metadata: { reference, userId },
         idempotencyKey: reference,
-        feeChargeMode: 'ADD_ON',
+        feeChargeMode: SASPAY_FEE_CHARGE_MODE,
       });
     } catch (err) {
       const code = err.code != null ? String(err.code) : 'provider_error';

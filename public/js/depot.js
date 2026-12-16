@@ -259,7 +259,7 @@
     const amount = currentAmount();
     const q = state.quote;
     if (!q || q.fee == null) return amount;
-    return q.mode === 'DEDUCTED' ? amount : amount + q.fee;
+    return q.mode === 'ADD_ON' ? amount + q.fee : amount;
   }
 
   function updateFeeDisplay() {
@@ -275,23 +275,30 @@
       if (totalEl) totalEl.textContent = money(amount) + ' FCFA';
       if (labelEl) labelEl.textContent = 'Total débité';
       if (noteEl) {
-        noteEl.textContent =
-          'Les frais opérateur seront ajoutés par votre réseau au moment du paiement.';
+        noteEl.textContent = 'Les frais opérateur sont pris en charge par KOUZ HOUS.';
       }
-    } else {
+    } else if (q.mode === 'ADD_ON') {
       if (feeEl) {
         feeEl.textContent = '+ ' + money(q.fee) + ' FCFA';
         feeEl.classList.toggle('free', Number(q.fee) === 0);
       }
       if (totalEl) totalEl.textContent = money(feeTotal()) + ' FCFA';
-      if (labelEl) {
-        labelEl.textContent =
-          q.mode === 'DEDUCTED' ? 'Total débité (frais déduits)' : 'Total débité (frais inclus)';
-      }
+      if (labelEl) labelEl.textContent = 'Total débité (frais inclus)';
       if (noteEl) {
         const rate = q.percent ? q.percent + ' %' : 'Des';
         const min = q.minFee ? ' (minimum ' + money(q.minFee) + ' FCFA)' : '';
         noteEl.textContent = rate + ' de frais opérateur' + min + ' sont ajoutés au montant du dépôt.';
+      }
+    } else {
+      if (feeEl) {
+        feeEl.textContent = 'Offerts';
+        feeEl.classList.add('free');
+      }
+      if (totalEl) totalEl.textContent = money(amount) + ' FCFA';
+      if (labelEl) labelEl.textContent = 'Total débité';
+      if (noteEl) {
+        noteEl.textContent =
+          'Vous payez exactement le montant saisi. Les frais opérateur sont pris en charge par KOUZ HOUS.';
       }
     }
     updateSummaryLabel();
@@ -592,12 +599,14 @@
     const q = state.quote;
     const feeRows =
       q && q.fee != null
-        ? '<div class="pay-details-row"><span>Frais opérateur</span><b>+ ' +
-          money(q.fee) +
-          ' FCFA</b></div>' +
-          '<div class="pay-details-row"><span>Total débité</span><b>' +
-          money(feeTotal()) +
-          ' FCFA</b></div>'
+        ? q.mode === 'ADD_ON'
+          ? '<div class="pay-details-row"><span>Frais opérateur</span><b>+ ' +
+            money(q.fee) +
+            ' FCFA</b></div>' +
+            '<div class="pay-details-row"><span>Total débité</span><b>' +
+            money(feeTotal()) +
+            ' FCFA</b></div>'
+          : '<div class="pay-details-row"><span>Frais opérateur</span><b>Offerts</b></div>'
         : '';
     openOverlay(
       '<div class="pay-state">' +

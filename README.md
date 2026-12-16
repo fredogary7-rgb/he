@@ -142,11 +142,13 @@ Fonctionnement :
    une seule fois (verrou de ligne + contrôle de statut).
 5. `return_url` renvoie le client sur `/depot?ref=…` après une page hébergée.
 
-Frais : SasPay applique les frais opérateur en mode `ADD_ON` (ajoutés au montant
-demandé). La page `/depot` affiche le tarif estimé et le total débité via
-`GET /api/wallet/deposit/quote` ; le solde KOUZ HOUS est crédité du montant du
-dépôt (hors frais). Exemple Togo : 4,1 % (minimum 9 FCFA), 5 000 → 5 205 FCFA
-débités, 5 000 FCFA crédités.
+Frais : par défaut, SasPay est appelé en mode `DEDUCTED` : le client paie
+exactement le montant saisi (ex. 5 000 FCFA) et SasPay déduit ses frais du net
+marchand (ex. 4,1 %, soit 205 FCFA au Togo). KOUZ HOUS crédite le montant demandé
+et prend donc les frais à sa charge. La page `/depot` affiche « Frais offerts »
+et le total exact via `GET /api/wallet/deposit/quote`.
+Pour refacturer les frais au client, définir `SASPAY_FEE_CHARGE_MODE=ADD_ON`
+(le total débité devient montant + frais).
 
 Notes :
 
