@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/dashboard.css?v=28" />
   <link rel="stylesheet" href="/css/dashboard-pro.css?v=4" />
+  <link rel="stylesheet" href="/css/withdraw.css?v=1" />
   <link rel="stylesheet" href="/css/no-zoom.css?v=1" />
 </head>
 <body class="dash-body pro-dash">
@@ -623,56 +624,104 @@
   <!-- ===== Toast ===== -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- ===== Page Retrait ===== -->
-  <div class="withdraw-overlay" id="withdraw-overlay" aria-hidden="true">
-    <div class="withdraw-sheet">
-      <div class="withdraw-head">
-        <div class="withdraw-head-img"><img src="/images/vent.jpg" alt="" /></div>
-        <div class="withdraw-head-text">
-          <h2>Effectuer un retrait</h2>
-          <p>Retirez vos revenus disponibles directement vers votre portefeuille Mobile Money.</p>
+  <!-- ===== Retrait Mobile Money ===== -->
+  <div class="withdraw-overlay wd-overlay" id="withdraw-overlay" aria-hidden="true">
+    <div class="wd-sheet" role="dialog" aria-modal="true" aria-labelledby="wd-title">
+      <header class="wd-head">
+        <span class="wd-head-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+        </span>
+        <div class="wd-head-text">
+          <p class="wd-eyebrow">Retrait Mobile Money</p>
+          <h2 id="wd-title">Retirer mes revenus</h2>
+          <p>Transférez votre solde revenu vers votre portefeuille Mobile Money.</p>
         </div>
-        <button type="button" class="withdraw-close" id="withdraw-close" aria-label="Fermer">✕</button>
+        <button type="button" class="wd-close" id="withdraw-close" aria-label="Fermer">✕</button>
+      </header>
+
+      <div class="wd-body" id="withdraw-form-body">
+        <div class="wd-balance">
+          <div>
+            <span>Revenu disponible</span>
+            <b id="withdraw-balance">—</b>
+          </div>
+          <span class="wd-balance-chip">Frais 10 %</span>
+        </div>
+
+        <section class="wd-block">
+          <div class="wd-block-head">
+            <span class="wd-step">1</span>
+            <div>
+              <h3>Votre pays</h3>
+              <p>Pays du portefeuille à créditer.</p>
+            </div>
+          </div>
+          <div class="withdraw-countries wd-countries" id="withdraw-countries" role="radiogroup" aria-label="Pays"></div>
+        </section>
+
+        <section class="wd-block">
+          <div class="wd-block-head">
+            <span class="wd-step">2</span>
+            <div>
+              <h3>Opérateur Mobile Money</h3>
+              <p id="withdraw-service-hint">Choisissez le service à créditer.</p>
+            </div>
+          </div>
+          <div class="withdraw-services wd-services" id="withdraw-services" role="radiogroup" aria-label="Opérateur"></div>
+        </section>
+
+        <section class="wd-block">
+          <div class="wd-block-head">
+            <span class="wd-step">3</span>
+            <div>
+              <h3>Montant & destinataire</h3>
+              <p id="withdraw-min-hint">Minimum 1 600 FCFA.</p>
+            </div>
+          </div>
+          <div class="wd-quick" id="withdraw-quick"></div>
+          <label class="wd-field">
+            <span>Montant à retirer (FCFA)</span>
+            <div class="wd-input">
+              <input type="number" id="withdraw-amount" inputmode="numeric" min="1600" step="100" placeholder="Ex : 10 000" />
+              <em>FCFA</em>
+            </div>
+          </label>
+          <label class="wd-field">
+            <span>Numéro du portefeuille</span>
+            <div class="wd-input wd-phone">
+              <span class="wd-prefix" id="withdraw-prefix">+228</span>
+              <input type="tel" id="withdraw-phone" inputmode="tel" autocomplete="tel" placeholder="Ex : 90 12 34 56" />
+            </div>
+          </label>
+          <div class="wd-recap" id="withdraw-recap"></div>
+        </section>
+
+        <button type="button" class="wd-submit" id="withdraw-submit">
+          <span id="withdraw-submit-label">Confirmer le retrait</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+        <p class="wd-status" id="withdraw-status" role="status" aria-live="polite"></p>
+        <p class="wd-legal">Les retraits sont traités après validation. Le montant net est crédité sur votre portefeuille Mobile Money.</p>
       </div>
 
-      <div class="withdraw-body">
-        <div class="withdraw-balance">
-          <span class="withdraw-balance-label">Mon revenu disponible</span>
-          <b class="withdraw-balance-value" id="withdraw-balance">—</b>
+      <div class="wd-success" id="withdraw-success" hidden>
+        <div class="wd-success-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-
-        <div class="withdraw-section">
-          <h3>Pays</h3>
-          <div class="withdraw-countries" id="withdraw-countries"></div>
+        <h3>Demande enregistrée</h3>
+        <p>Votre retrait est en attente de validation. Vous serez notifié dès son traitement.</p>
+        <div class="wd-success-box">
+          <div><span>Montant net</span><b id="withdraw-success-net">—</b></div>
+          <div><span>Référence</span><b class="mono" id="withdraw-success-ref">—</b></div>
         </div>
-
-        <div class="withdraw-section">
-          <h3>Service Mobile Money</h3>
-          <div class="withdraw-services" id="withdraw-services"></div>
-        </div>
-
-        <div class="withdraw-section">
-          <h3>Montant & destinataire</h3>
-          <label class="withdraw-field">
-            <span>Montant (FCFA)</span>
-            <input type="number" id="withdraw-amount" inputmode="numeric" min="1600" placeholder="Ex : 10 000" />
-          </label>
-          <label class="withdraw-field">
-            <span>Numéro du portefeuille</span>
-            <input type="tel" id="withdraw-phone" inputmode="tel" placeholder="Ex : 90 12 34 56" />
-          </label>
-        </div>
-
-        <div class="withdraw-recap" id="withdraw-recap"></div>
-
-        <button type="button" class="withdraw-submit" id="withdraw-submit">Confirmer le retrait</button>
-        <p class="withdraw-status" id="withdraw-status"></p>
+        <button type="button" class="wd-submit" id="withdraw-success-close">Fermer</button>
+        <a href="#historique" class="wd-success-history" id="withdraw-success-history">Voir mon historique →</a>
       </div>
     </div>
   </div>
 
   <script src="/js/common.js"></script>
-  <script src="/js/dashboard.js?v=16"></script>
+  <script src="/js/dashboard.js?v=17"></script>
   <script src="/js/no-zoom.js?v=1" defer></script>
 </body>
 </html>

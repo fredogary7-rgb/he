@@ -1294,34 +1294,119 @@
     submitting: false,
   };
 
+  const WITHDRAW_LOGOS = {
+    flooz: 'FL',
+    tmoney: 'TM',
+    mtn: 'MTN',
+    moov: 'MV',
+    celtiis: 'CE',
+    orange: 'OM',
+    wave: 'WV',
+    mobicash: 'MC',
+  };
+
+  const WITHDRAW_PHONE_EXAMPLES = {
+    Togo: '90 12 34 56',
+    'Bénin': '01 97 50 50 50',
+    "Côte d'Ivoire": '07 01 02 03 04',
+    Cameroun: '6 71 23 45 67',
+    'Burkina Faso': '70 12 34 56',
+    Mali: '70 12 34 56',
+  };
+
+  function withdrawServiceParts(name) {
+    const match = String(name || '').match(/^([^(]+?)\s*(?:\(([^)]+)\))?\s*$/);
+    return {
+      main: match && match[1] ? match[1].trim() : String(name || ''),
+      sub: match && match[2] ? match[2].trim() : '',
+    };
+  }
+
+  function withdrawServiceLogo(service) {
+    if (!service) return 'MM';
+    if (WITHDRAW_LOGOS[service.id]) return WITHDRAW_LOGOS[service.id];
+    const words = withdrawServiceParts(service.name).main.split(/\s+/).filter(Boolean);
+    if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+    return (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase();
+  }
+
+  function selectedWithdrawService() {
+    const list = withdrawState.services[withdrawState.country] || [];
+    return list.find((s) => s.id === withdrawState.service) || null;
+  }
+
+  function updateWithdrawSubmit(loading) {
+    const btn = document.getElementById('withdraw-submit');
+    if (!btn) return;
+    btn.disabled = !!loading;
+    btn.classList.toggle('loading', !!loading);
+    const label = document.getElementById('withdraw-submit-label');
+    if (label) label.textContent = loading ? 'Traitement…' : 'Confirmer le retrait';
+  }
+
   async function openWithdraw() {
     const overlay = document.getElementById('withdraw-overlay');
     overlay.classList.add('open');
     overlay.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+
     withdrawState.country = currentCountry || null;
     withdrawState.service = null;
     withdrawState.submitting = false;
+
+    const successEl = document.getElementById('withdraw-success');
+    const bodyEl = document.getElementById('withdraw-form-body');
+    if (successEl) successEl.hidden = true;
+    if (bodyEl) bodyEl.hidden = false;
     setWithdrawStatus('', '');
     document.getElementById('withdraw-amount').value = '';
     document.getElementById('withdraw-phone').value = '';
+    updateWithdrawSubmit(false);
 
     try {
       const [wallet, cfg] = await Promise.all([
         loadJSON('/api/wallet'),
         loadJSON('/api/wallet/services'),
       ]);
-      withdrawState.balance = wallet.revenu;
+      withdrawState.balance = Number(wallet.revenu) || 0;
       withdrawState.services = cfg.services || {};
       withdrawState.rules = cfg.rules || withdrawState.rules;
     } catch (e) {
       showToast('Impossible de charger les services de retrait.', 'error');
     }
 
+    const amount = document.getElementById('withdraw-amount');
+    if (amount) {
+      amount.min = String(withdrawState.rules.minAmount);
+      amount.max = String(withdrawState.balance);
+      amount.step = '100';
+    }
+
+    const minHint = document.getElementById('withdraw-min-hint');
+    if (minHint) {
+      minHint.textContent =
+        'Minimum ' +
+        formatMoney(withdrawState.rules.minAmount) +
+        ' FCFA · frais ' +
+        Math.round(withdrawState.rules.feeRate * 100) +
+        ' %.';
+    }
+
     renderWithdrawBalance();
     renderWithdrawCountries();
+    renderWithdrawQuick();
+    updateWithdrawCountryMeta();
     renderWithdrawServices();
     updateWithdrawRecap();
+
+    if (withdrawState.balance < withdrawState.rules.minAmount) {
+      setWithdrawStatus(
+        'Solde insuffisant pour un retrait (minimum ' +
+          formatMoney(withdrawState.rules.minAmount) +
+          ' FCFA).',
+        'error'
+      );
+    }
   }
 
   function closeWithdraw() {
@@ -1332,64 +1417,176 @@
   }
 
   function renderWithdrawBalance() {
-    document.getElementById('withdraw-balance').textContent = formatMoney(withdrawState.balance) + ' FCFA';
+    const el = document.getElementById('withdraw-balance');
+    if (el) el.textContent = formatMoney(withdrawState.balance) + ' FCFA';
+  }
+
+
+  function updateWithdrawCountryMeta() {
+    const country = KOUZ.countryByName(withdrawState.country);
+    const prefix = document.getElementById('withdraw-prefix');
+    if (prefix) prefix.textContent = country ? country.code : '—';
+    const phone = document.getElementById('withdraw-phone');
+    if (phone) {
+      phone.placeholder =
+        'Ex : ' + (WITHDRAW_PHONE_EXAMPLES[withdrawState.country] || '90 12 34 56');
+    }
+    const hint = document.getElementById('withdraw-service-hint');
+    if (hint) {
+      hint.textContent = withdrawState.country
+        ? 'Service disponible pour ' + withdrawState.country + '.'
+        : 'Choisissez le service à créditer.';
+    }
   }
 
   function renderWithdrawCountries() {
     const wrap = document.getElementById('withdraw-countries');
+    if (!wrap) return;
     const countries = KOUZ.countries || [];
     wrap.innerHTML = countries
       .map((c) => {
         const sel = withdrawState.country === c.name ? ' selected' : '';
         return (
-          '<button type="button" class="withdraw-country' + sel + '" data-country="' + c.name + '">' +
-          '<span class="flag">' + c.flag + '</span><span>' + c.name + '</span></button>'
+          '<button type="button" class="withdraw-country wd-country' +
+          sel +
+          '" data-country="' +
+          c.name +
+          '" role="radio" aria-checked="' +
+          (sel ? 'true' : 'false') +
+          '"><span class="flag">' +
+          c.flag +
+          '</span><span>' +
+          c.name +
+          '</span></button>'
         );
       })
       .join('');
+
     wrap.querySelectorAll('.withdraw-country').forEach((btn) => {
+      btn.addEventListener('click', () => selectWithdrawCountry(btn.dataset.country));
+    });
+  }
+
+  function selectWithdrawCountry(name) {
+    withdrawState.country = name;
+    withdrawState.service = null;
+    document.querySelectorAll('#withdraw-countries .withdraw-country').forEach((b) => {
+      const active = b.dataset.country === name;
+      b.classList.toggle('selected', active);
+      b.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+    updateWithdrawCountryMeta();
+    renderWithdrawServices();
+    updateWithdrawRecap();
+    setWithdrawStatus('', '');
+  }
+
+  function renderWithdrawQuick() {
+    const wrap = document.getElementById('withdraw-quick');
+    if (!wrap) return;
+    const min = Number(withdrawState.rules.minAmount) || 1600;
+    const balance = Math.floor(Number(withdrawState.balance) || 0);
+    const values = [min, 5000, 10000, 25000, 50000].filter(
+      (v, i, arr) => v >= min && v <= balance && arr.indexOf(v) === i
+    );
+    let html = values
+      .map((v) => '<button type="button" data-amount="' + v + '">' + formatMoney(v) + '</button>')
+      .join('');
+    if (balance >= min) {
+      html +=
+        '<button type="button" data-amount="' + balance + '">Tout (' + formatMoney(balance) + ')</button>';
+    }
+    wrap.innerHTML = html || '<span class="wd-empty" style="grid-column:1/-1">Solde insuffisant</span>';
+
+    wrap.querySelectorAll('button[data-amount]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        withdrawState.country = btn.dataset.country;
-        withdrawState.service = null;
-        wrap.querySelectorAll('.withdraw-country').forEach((b) => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        renderWithdrawServices();
+        const input = document.getElementById('withdraw-amount');
+        if (!input) return;
+        input.value = btn.dataset.amount;
         updateWithdrawRecap();
       });
     });
   }
 
+
   function renderWithdrawServices() {
     const wrap = document.getElementById('withdraw-services');
+    if (!wrap) return;
+    const hint = document.getElementById('withdraw-service-hint');
+
     if (!withdrawState.country) {
-      wrap.innerHTML = '<div class="withdraw-services-empty">Choisissez un pays pour voir les services.</div>';
+      wrap.innerHTML = '<div class="wd-empty">Choisissez un pays pour voir les opérateurs.</div>';
+      if (hint) hint.textContent = 'Choisissez le service à créditer.';
       return;
     }
+
     const list = withdrawState.services[withdrawState.country] || [];
-    if (list.length === 0) {
-      wrap.innerHTML = '<div class="withdraw-services-empty">Aucun service de retrait disponible pour ce pays.</div>';
+    if (!list.length) {
+      wrap.innerHTML =
+        '<div class="wd-empty">Aucun service de retrait disponible pour ce pays.</div>';
+      if (hint) hint.textContent = 'Aucun opérateur disponible.';
       return;
     }
+
+    if (!withdrawState.service || !list.some((s) => s.id === withdrawState.service)) {
+      withdrawState.service = list[0].id;
+    }
+
     wrap.innerHTML = list
       .map((s) => {
+        const parts = withdrawServiceParts(s.name);
+        const sub = parts.sub || 'Retrait Mobile Money';
         const sel = withdrawState.service === s.id ? ' selected' : '';
-        const initials = s.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
         return (
-          '<button type="button" class="withdraw-service' + sel + '" data-service="' + s.id + '">' +
-          '<span class="withdraw-service-logo" style="background:' + s.color + '">' + initials + '</span>' +
-          '<span class="withdraw-service-name">' + s.name + '</span>' +
-          '<span class="withdraw-service-check">✓</span></button>'
+          '<button type="button" class="withdraw-service wd-service' +
+          sel +
+          '" data-service="' +
+          s.id +
+          '" role="radio" aria-checked="' +
+          (sel ? 'true' : 'false') +
+          '">' +
+          '<span class="wd-service-logo" style="background:' +
+          s.color +
+          '">' +
+          withdrawServiceLogo(s) +
+          '</span>' +
+          '<span class="wd-service-info"><b>' +
+          parts.main +
+          '</b><span>' +
+          sub +
+          '</span></span>' +
+          '<span class="wd-check">✓</span>' +
+          '</button>'
         );
       })
       .join('');
+
     wrap.querySelectorAll('.withdraw-service').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        withdrawState.service = btn.dataset.service;
-        wrap.querySelectorAll('.withdraw-service').forEach((b) => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        updateWithdrawRecap();
-      });
+      btn.addEventListener('click', () => selectWithdrawService(btn.dataset.service));
     });
+
+    if (hint) {
+      const active = selectedWithdrawService();
+      hint.textContent = active
+        ? 'Service sélectionné : ' + withdrawServiceParts(active.name).main + '.'
+        : 'Choisissez le service à créditer.';
+    }
+  }
+
+  function selectWithdrawService(id) {
+    withdrawState.service = id;
+    document.querySelectorAll('#withdraw-services .withdraw-service').forEach((b) => {
+      const active = b.dataset.service === id;
+      b.classList.toggle('selected', active);
+      b.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+    const active = selectedWithdrawService();
+    const hint = document.getElementById('withdraw-service-hint');
+    if (hint && active) {
+      hint.textContent = 'Service sélectionné : ' + withdrawServiceParts(active.name).main + '.';
+    }
+    updateWithdrawRecap();
+    setWithdrawStatus('', '');
   }
 
   function currentAmount() {
@@ -1399,69 +1596,132 @@
 
   function updateWithdrawRecap() {
     const recap = document.getElementById('withdraw-recap');
+    if (!recap) return;
     const amount = currentAmount();
     const fee = Math.round(amount * withdrawState.rules.feeRate);
-    const net = amount - fee;
+    const net = Math.max(0, amount - fee);
     const country = withdrawState.country || '—';
-    const service = withdrawState.service
-      ? (withdrawState.services[withdrawState.country] || []).find((s) => s.id === withdrawState.service).name
-      : '—';
-    const phone = document.getElementById('withdraw-phone').value.trim() || '—';
+    const active = selectedWithdrawService();
+    const service = active ? withdrawServiceParts(active.name).main : '—';
+    const phone = (document.getElementById('withdraw-phone').value || '').trim() || '—';
+
     recap.innerHTML =
-      '<div class="withdraw-recap-row"><span>Montant demandé</span><b>' + formatMoney(amount) + ' FCFA</b></div>' +
-      '<div class="withdraw-recap-row"><span>Frais de retrait (' + Math.round(withdrawState.rules.feeRate * 100) + ' %)</span><b>− ' + formatMoney(fee) + ' FCFA</b></div>' +
-      '<div class="withdraw-recap-row"><span>Pays</span><b>' + country + '</b></div>' +
-      '<div class="withdraw-recap-row"><span>Service</span><b>' + service + '</b></div>' +
-      '<div class="withdraw-recap-row"><span>Numéro destinataire</span><b>' + phone + '</b></div>' +
-      '<div class="withdraw-recap-row total"><span>Montant net estimé</span><b>' + formatMoney(net) + ' FCFA</b></div>';
+      '<div class="wd-recap-row"><span>Montant demandé</span><b>' +
+      formatMoney(amount) +
+      ' FCFA</b></div>' +
+      '<div class="wd-recap-row"><span>Frais de retrait (' +
+      Math.round(withdrawState.rules.feeRate * 100) +
+      ' %)</span><b>− ' +
+      formatMoney(fee) +
+      ' FCFA</b></div>' +
+      '<div class="wd-recap-row"><span>Destination</span><b>' +
+      country +
+      ' · ' +
+      service +
+      '</b></div>' +
+      '<div class="wd-recap-row"><span>Numéro destinataire</span><b>' +
+      phone +
+      '</b></div>' +
+      '<div class="wd-recap-row total"><span>Montant net estimé</span><b>' +
+      formatMoney(net) +
+      ' FCFA</b></div>';
+
+    document.querySelectorAll('#withdraw-quick button[data-amount]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.amount) === amount);
+    });
   }
 
   function setWithdrawStatus(text, type) {
     const el = document.getElementById('withdraw-status');
-    el.textContent = text;
-    el.className = 'withdraw-status ' + (type || '');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'wd-status ' + (type || '');
+  }
+
+
+  function showWithdrawSuccess(data, amount) {
+    const fee = Math.round(amount * withdrawState.rules.feeRate);
+    const net = data.net != null ? Number(data.net) : Math.max(0, amount - fee);
+    const netEl = document.getElementById('withdraw-success-net');
+    const refEl = document.getElementById('withdraw-success-ref');
+    if (netEl) netEl.textContent = formatMoney(net) + ' FCFA';
+    if (refEl) refEl.textContent = data.reference || '—';
+    const body = document.getElementById('withdraw-form-body');
+    const success = document.getElementById('withdraw-success');
+    if (body) body.hidden = true;
+    if (success) success.hidden = false;
   }
 
   async function submitWithdraw() {
     if (withdrawState.submitting) return;
     const amount = currentAmount();
-    const phone = document.getElementById('withdraw-phone').value.trim();
+    const phone = (document.getElementById('withdraw-phone').value || '').trim();
+    const digits = phone.replace(/[\s\-.()]/g, '');
 
-    if (amount <= 0) return setWithdrawStatus('Veuillez saisir un montant valide.', 'error');
-    if (amount < withdrawState.rules.minAmount) return setWithdrawStatus('Montant inférieur au minimum (' + formatMoney(withdrawState.rules.minAmount) + ' FCFA).', 'error');
-    if (amount > withdrawState.balance) return setWithdrawStatus('Montant supérieur à votre revenu disponible.', 'error');
+    if (amount <= 0) return setWithdrawStatus('Saisissez un montant à retirer.', 'error');
+    if (amount < withdrawState.rules.minAmount) {
+      return setWithdrawStatus(
+        'Montant inférieur au minimum (' +
+          formatMoney(withdrawState.rules.minAmount) +
+          ' FCFA).',
+        'error'
+      );
+    }
+    if (amount > withdrawState.balance) {
+      return setWithdrawStatus('Montant supérieur à votre revenu disponible.', 'error');
+    }
     if (!withdrawState.country) return setWithdrawStatus('Veuillez choisir un pays.', 'error');
-    if (!withdrawState.service) return setWithdrawStatus('Veuillez choisir un service Mobile Money.', 'error');
-    if (!/^\+?\d{8,15}$/.test(phone.replace(/[\s\-().]/g, ''))) return setWithdrawStatus('Numéro de portefeuille invalide.', 'error');
+    if (!withdrawState.service) {
+      return setWithdrawStatus('Veuillez choisir un service Mobile Money.', 'error');
+    }
+    if (!/^\+?\d{8,15}$/.test(digits)) {
+      return setWithdrawStatus('Numéro de portefeuille invalide.', 'error');
+    }
 
     withdrawState.submitting = true;
-    const btn = document.getElementById('withdraw-submit');
-    btn.disabled = true;
-    btn.textContent = 'Traitement…';
+    updateWithdrawSubmit(true);
     setWithdrawStatus('', '');
 
     try {
       const res = await fetch('/api/wallet/withdraw', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, country: withdrawState.country, service: withdrawState.service, phone }),
+        body: JSON.stringify({
+          amount,
+          country: withdrawState.country,
+          service: withdrawState.service,
+          phone,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setWithdrawStatus(data.error || 'Retrait impossible.', 'error');
         return;
       }
-      withdrawState.balance = data.revenu;
+
+      withdrawState.balance = Number(data.revenu) || 0;
       renderWithdrawBalance();
-      document.getElementById('withdraw-amount').value = '';
-      setWithdrawStatus('Retrait enregistré (en attente). Réf. ' + data.reference, 'success');
+      renderWithdrawQuick();
+
+      const amountInput = document.getElementById('withdraw-amount');
+      if (amountInput) {
+        amountInput.value = '';
+        amountInput.max = String(withdrawState.balance);
+      }
+      const phoneInput = document.getElementById('withdraw-phone');
+      if (phoneInput) phoneInput.value = '';
+      updateWithdrawRecap();
+
       historyLoaded = false;
+      const revEl = document.getElementById('revenu-balance');
+      if (revEl) animateNumber(revEl, withdrawState.balance);
+      showWithdrawSuccess(data, amount);
+      showToast('Demande de retrait enregistrée.', 'success');
     } catch (e) {
       setWithdrawStatus('Erreur réseau. Réessayez.', 'error');
     } finally {
       withdrawState.submitting = false;
-      btn.disabled = false;
-      btn.textContent = 'Confirmer le retrait';
+      updateWithdrawSubmit(false);
     }
   }
 
@@ -1471,12 +1731,50 @@
   const withdrawSubmit = document.getElementById('withdraw-submit');
   const withdrawAmount = document.getElementById('withdraw-amount');
   const withdrawPhone = document.getElementById('withdraw-phone');
+  const withdrawOverlay = document.getElementById('withdraw-overlay');
+  const withdrawSuccessClose = document.getElementById('withdraw-success-close');
+  const withdrawSuccessHistory = document.getElementById('withdraw-success-history');
+
   if (withdrawBtn) withdrawBtn.addEventListener('click', openWithdraw);
   if (dashWithdrawBtn) dashWithdrawBtn.addEventListener('click', openWithdraw);
   if (withdrawClose) withdrawClose.addEventListener('click', closeWithdraw);
   if (withdrawSubmit) withdrawSubmit.addEventListener('click', submitWithdraw);
-  if (withdrawAmount) withdrawAmount.addEventListener('input', updateWithdrawRecap);
-  if (withdrawPhone) withdrawPhone.addEventListener('input', updateWithdrawRecap);
+  if (withdrawAmount) {
+    withdrawAmount.addEventListener('input', () => {
+      setWithdrawStatus('', '');
+      updateWithdrawRecap();
+    });
+  }
+  if (withdrawPhone) {
+    withdrawPhone.addEventListener('input', () => {
+      withdrawPhone.value = withdrawPhone.value.replace(/[^\d+\s]/g, '');
+      setWithdrawStatus('', '');
+      updateWithdrawRecap();
+    });
+  }
+  if (withdrawSuccessClose) withdrawSuccessClose.addEventListener('click', closeWithdraw);
+  if (withdrawSuccessHistory) {
+    withdrawSuccessHistory.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeWithdraw();
+      historyLoaded = false;
+      goSection('historique');
+    });
+  }
+  if (withdrawOverlay) {
+    withdrawOverlay.addEventListener('click', (e) => {
+      if (e.target === withdrawOverlay) closeWithdraw();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (
+      e.key === 'Escape' &&
+      withdrawOverlay &&
+      withdrawOverlay.classList.contains('open')
+    ) {
+      closeWithdraw();
+    }
+  });
 
   // ---- Cockpit d'accueil : interactions ----
   const proRefreshBtn = document.getElementById('pro-refresh');
