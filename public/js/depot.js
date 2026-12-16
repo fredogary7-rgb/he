@@ -24,6 +24,9 @@
     pollTimer: null,
     pollCount: 0,
     overlayKind: null,
+    quote: null,
+    quoteSeq: 0,
+    quoteTimer: null,
   };
 
   // ---------- Utilitaires ----------
@@ -113,13 +116,6 @@
       buildCountries();
       bindFormEvents();
       bindOverlayEvents();
-
-      // Préremplit les coordonnées mémorisées localement (nom + email).
-      try {
-        const savedContact = JSON.parse(localStorage.getItem('kouz_deposit_contact') || '{}');
-        if (savedContact.name && $('deposit-name')) $('deposit-name').value = savedContact.name;
-        if (savedContact.email && $('deposit-email')) $('deposit-email').value = savedContact.email;
-      } catch (e) {}
 
       const countries = state.config.countries || [];
       if (!countries.length) {
@@ -223,11 +219,82 @@
     const amount = currentAmount();
     state.amount = amount;
     $('summary-amount').textContent = money(amount) + ' FCFA';
-    $('summary-total').textContent = money(amount) + ' FCFA';
-    $('deposit-submit-label').textContent = amount > 0 ? 'Payer ' + money(amount) + ' FCFA' : 'Payer';
     document.querySelectorAll('.depot-preset').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.amount) === amount);
     });
+    scheduleQuote();
+  }
+
+  // Demande un devis de frais (debounce) à chaque changement de montant/réseau.
+  function scheduleQuote() {
+    clearTimeout(state.quoteTimer);
+    state.quote = null;
+    state.quoteSeq += 1;
+    updateFeeDisplay();
+    const amount = currentAmount();
+    if (!amount || !state.country || !state.network) return;
+    state.quoteTimer = setTimeout(fetchQuote, 300);
+  }
+
+  async function fetchQuote() {
+    const amount = currentAmount();
+    if (!amount || !state.country || !state.network) return;
+    const seq = state.quoteSeq;
+    try {
+      const qs = new URLSearchParams({
+        amount: String(amount),
+        country: state.country.name,
+        network: state.network.code,
+      });
+      const { res, data } = await fetchJSON('/api/wallet/deposit/quote?' + qs.toString());
+      if (seq !== state.quoteSeq) return;
+      state.quote = res.ok && data && data.available && data.fee != null ? data : null;
+    } catch (e) {
+      if (seq === state.quoteSeq) state.quote = null;
+    }
+    if (seq === state.quoteSeq) updateFeeDisplay();
+  }
+
+  function feeTotal() {
+    const amount = currentAmount();
+    const q = state.quote;
+    if (!q || q.fee == null) return amount;
+    return q.mode === 'DEDUCTED' ? amount : amount + q.fee;
+  }
+
+  function updateFeeDisplay() {
+    const amount = currentAmount();
+    const q = state.quote;
+    const feeEl = $('summary-fee');
+    const totalEl = $('summary-total');
+    const labelEl = $('summary-total-label');
+    const noteEl = $('summary-note');
+
+    if (!q || q.fee == null) {
+      if (feeEl) feeEl.textContent = '—';
+      if (totalEl) totalEl.textContent = money(amount) + ' FCFA';
+      if (labelEl) labelEl.textContent = 'Total débité';
+      if (noteEl) {
+        noteEl.textContent =
+          'Les frais opérateur seront ajoutés par votre réseau au moment du paiement.';
+      }
+    } else {
+      if (feeEl) {
+        feeEl.textContent = '+ ' + money(q.fee) + ' FCFA';
+        feeEl.classList.toggle('free', Number(q.fee) === 0);
+      }
+      if (totalEl) totalEl.textContent = money(feeTotal()) + ' FCFA';
+      if (labelEl) {
+        labelEl.textContent =
+          q.mode === 'DEDUCTED' ? 'Total débité (frais déduits)' : 'Total débité (frais inclus)';
+      }
+      if (noteEl) {
+        const rate = q.percent ? q.percent + ' %' : 'Des';
+        const min = q.minFee ? ' (minimum ' + money(q.minFee) + ' FCFA)' : '';
+        noteEl.textContent = rate + ' de frais opérateur' + min + ' sont ajoutés au montant du dépôt.';
+      }
+    }
+    updateSummaryLabel();
   }
 
   // ---------- Pays ----------
@@ -324,6 +391,7 @@
       b.setAttribute('aria-checked', active ? 'true' : 'false');
     });
     updateOtpField();
+    scheduleQuote();
   }
 
   function clearNetworkUi() {
@@ -352,9 +420,9 @@
   }
 
   function updateSummaryLabel() {
-    const amount = currentAmount();
+    const total = feeTotal();
     const label = $('deposit-submit-label');
-    if (label) label.textContent = amount > 0 ? 'Payer ' + money(amount) + ' FCFA' : 'Payer';
+    if (label) label.textContent = total > 0 ? 'Payer ' + money(total) + ' FCFA' : 'Payer';
   }
 
 
@@ -382,8 +450,6 @@
     const digits = phoneRaw.replace(/\D/g, '');
     const otp = ($('deposit-otp').value || '').trim();
     const needsOtp = !!(state.network && state.network.requiresOtpPrepayment);
-    const name = ($('deposit-name').value || '').trim().replace(/\s+/g, ' ');
-    const email = ($('deposit-email').value || '').trim();
 
     if (!amount || amount < min) {
       errorEl.textContent = 'Le montant minimum est de ' + money(min) + ' FCFA.';
@@ -401,16 +467,6 @@
     }
     if (!state.network) {
       errorEl.textContent = 'Veuillez choisir un opérateur Mobile Money.';
-      return;
-    }
-    if (name.length < 2) {
-      errorEl.textContent = 'Indiquez votre nom complet.';
-      $('deposit-name').focus();
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      errorEl.textContent = 'Indiquez une adresse email valide.';
-      $('deposit-email').focus();
       return;
     }
     if (digits.length < 8 || digits.length > 15) {
@@ -433,15 +489,9 @@
       country: state.country.name,
       network: state.network.code,
       phone: phoneRaw,
-      name: name,
-      email: email,
     };
     if (otp) payload.otp = otp;
     if (state.retryReference) payload.reference = state.retryReference;
-
-    try {
-      localStorage.setItem('kouz_deposit_contact', JSON.stringify({ name: name, email: email }));
-    } catch (e) {}
 
     try {
       const { res, data } = await fetchJSON('/api/wallet/deposit', {
@@ -539,6 +589,16 @@
     const instructions = payment.instructions
       ? '<div class="pay-instructions">' + esc(payment.instructions) + '</div>'
       : '';
+    const q = state.quote;
+    const feeRows =
+      q && q.fee != null
+        ? '<div class="pay-details-row"><span>Frais opérateur</span><b>+ ' +
+          money(q.fee) +
+          ' FCFA</b></div>' +
+          '<div class="pay-details-row"><span>Total débité</span><b>' +
+          money(feeTotal()) +
+          ' FCFA</b></div>'
+        : '';
     openOverlay(
       '<div class="pay-state">' +
         '<div class="pay-spinner"></div>' +
@@ -551,6 +611,7 @@
         '<div class="pay-details-row"><span>Montant</span><b>' +
         money(data.amount) +
         ' FCFA</b></div>' +
+        feeRows +
         '<div class="pay-details-row"><span>Opérateur</span><b>' +
         esc(state.network ? state.network.name : state.networkName || '') +
         '</b></div>' +
@@ -799,11 +860,6 @@
         clearRetry();
       });
     }
-
-    ['deposit-name', 'deposit-email'].forEach((id) => {
-      const el = $(id);
-      if (el) el.addEventListener('input', () => clearRetry());
-    });
   }
 
   function bindOverlayEvents() {

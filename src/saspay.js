@@ -281,6 +281,7 @@ function createSoftpayPayment({
   returnUrl,
   metadata,
   idempotencyKey,
+  feeChargeMode,
 }) {
   const body = {
     amount: Number(amount).toFixed(2),
@@ -295,6 +296,7 @@ function createSoftpayPayment({
     },
     description: description || 'Recharge portefeuille KOUZ HOUS',
   };
+  if (feeChargeMode) body.fee_charge_mode = feeChargeMode;
   if (otp) body.otp = String(otp).trim();
   if (returnUrl) body.return_url = returnUrl;
   if (metadata) body.metadata = metadata;
@@ -316,6 +318,58 @@ function verifyPayment(paymentId) {
   return saspayRequest('/payments/' + encodeURIComponent(paymentId) + '/verify/');
 }
 
+// Tarifs marchand (payin/payout) avec cache mémoire de 5 minutes.
+let ratesCache = { at: 0, data: null };
+
+async function getMyRates(force) {
+  if (!force && ratesCache.data && Date.now() - ratesCache.at < 5 * 60 * 1000) {
+    return ratesCache.data;
+  }
+  const data = await saspayRequest('/pricing/my-rates/');
+  ratesCache = { at: Date.now(), data };
+  return data;
+}
+
+function findPayinRate(rates, countryIso, networkCode) {
+  const list = Array.isArray(rates) ? rates : (rates && rates.data) || [];
+  return (
+    list.find((r) => r.country_code === countryIso && r.network_code === networkCode) || null
+  );
+}
+
+// Calcule les frais d'encaissement selon le barème SasPay.
+function computePayinFee(rate, amount) {
+  if (!rate || !rate.payin || rate.payin.available === false) return null;
+  const tiers = Array.isArray(rate.payin.tiers) ? rate.payin.tiers : [];
+  if (!tiers.length) return null;
+
+  const amt = Number(amount) || 0;
+  const tier =
+    tiers.find(
+      (t) => amt >= Number(t.min_amount || 0) && amt <= Number(t.max_amount || Infinity)
+    ) || tiers[0];
+
+  const percent = Number(tier.percent) || 0;
+  const fixed = Number(tier.fixed) || 0;
+  let fee = (amt * percent) / 100 + fixed;
+  if (tier.min_fee != null) fee = Math.max(fee, Number(tier.min_fee));
+  if (tier.floor_amount != null) fee = Math.max(fee, Number(tier.floor_amount));
+  if (tier.cap_amount != null) fee = Math.min(fee, Number(tier.cap_amount));
+  fee = Math.round(fee * 100) / 100;
+
+  return {
+    fee,
+    mode: tier.fee_charge_mode || rate.payin.fee_charge_mode || 'ADD_ON',
+    percent,
+    fixed,
+    minFee: tier.min_fee != null ? Number(tier.min_fee) : null,
+    minAmount: Number(tier.min_amount || 0),
+    maxAmount: Number(tier.max_amount || 0),
+    currency: tier.currency || rate.currency,
+  };
+}
+
+
 module.exports = {
   DEPOSIT_COUNTRIES,
   SasPayError,
@@ -327,4 +381,7 @@ module.exports = {
   providerErrorMessage,
   createSoftpayPayment,
   verifyPayment,
+  getMyRates,
+  findPayinRate,
+  computePayinFee,
 };

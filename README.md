@@ -127,7 +127,8 @@ La page `/depot` initie un paiement **softpay** SasPay puis suit son statut.
 | Endpoint | Description |
 |---|---|
 | `GET /api/wallet/deposit/networks` | Pays, opérateurs officiels, devise, minimum/maximum |
-| `POST /api/wallet/deposit` | Initie le paiement (`amount`, `country`, `network`, `name`, `email`, `phone`, `otp?`, `reference?`) |
+| `GET /api/wallet/deposit/quote` | Estime les frais opérateur (`amount`, `country`, `network`) |
+| `POST /api/wallet/deposit` | Initie le paiement (`amount`, `country`, `network`, `phone`, `name?`, `email?`, `otp?`, `reference?`) |
 | `GET /api/wallet/deposit/:reference/status` | Vérifie SasPay, crédite le solde une seule fois, renvoie le statut |
 
 Fonctionnement :
@@ -140,6 +141,12 @@ Fonctionnement :
    `GET /payments/{id}/verify/` ; le solde `depot` est crédité atomiquement,
    une seule fois (verrou de ligne + contrôle de statut).
 5. `return_url` renvoie le client sur `/depot?ref=…` après une page hébergée.
+
+Frais : SasPay applique les frais opérateur en mode `ADD_ON` (ajoutés au montant
+demandé). La page `/depot` affiche le tarif estimé et le total débité via
+`GET /api/wallet/deposit/quote` ; le solde KOUZ HOUS est crédité du montant du
+dépôt (hors frais). Exemple Togo : 4,1 % (minimum 9 FCFA), 5 000 → 5 205 FCFA
+débités, 5 000 FCFA crédités.
 
 Notes :
 

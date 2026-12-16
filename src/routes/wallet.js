@@ -14,6 +14,9 @@ const {
   providerErrorMessage,
   createSoftpayPayment,
   verifyPayment,
+  getMyRates,
+  findPayinRate,
+  computePayinFee,
 } = require('../saspay');
 
 const router = express.Router();
@@ -245,6 +248,55 @@ router.get('/deposit/networks', (req, res) => {
   });
 });
 
+// Estime les frais opérateur avant l'initiation du paiement.
+router.get('/deposit/quote', async (req, res) => {
+  const amount = Number(req.query.amount);
+  const cfg = getCountry(req.query.country);
+  const net = findNetwork(cfg, req.query.network);
+  if (!cfg || !net || !Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'Paramètres de devis invalides.' });
+  }
+
+  try {
+    const rates = await getMyRates();
+    const rate = findPayinRate(rates, cfg.iso, net.code);
+    const calc = rate ? computePayinFee(rate, amount) : null;
+    if (!calc) {
+      return res.json({
+        available: false,
+        amount,
+        fee: null,
+        total: amount,
+        mode: null,
+        currency: cfg.currency,
+      });
+    }
+    // Nous envoyons toujours fee_charge_mode=ADD_ON : le devis doit refléter ce mode.
+    const total = amount + calc.fee;
+    return res.json({
+      available: true,
+      amount,
+      fee: calc.fee,
+      mode: 'ADD_ON',
+      total: Math.round(total * 100) / 100,
+      net: amount,
+      currency: calc.currency || cfg.currency,
+      percent: calc.percent,
+      minFee: calc.minFee,
+    });
+  } catch (err) {
+    console.error('[wallet:deposit:quote]', err.code || err.message);
+    return res.json({
+      available: false,
+      amount,
+      fee: null,
+      total: amount,
+      mode: null,
+      currency: cfg.currency,
+    });
+  }
+});
+
 // Initie un dépôt Mobile Money via SasPay (paiement softpay).
 router.post('/deposit', async (req, res) => {
   const userId = req.session.userId;
@@ -275,17 +327,25 @@ router.post('/deposit', async (req, res) => {
     return res.status(400).json({ error: 'Numéro de téléphone invalide.' });
   }
 
-  // SasPay exige email, prénom et nom en plus du téléphone.
-  const fullName = String(name || '').trim().replace(/\s+/g, ' ');
-  if (fullName.length < 2 || fullName.length > 80) {
-    return res.status(400).json({ error: 'Indiquez votre nom complet.' });
+  // SasPay exige email + prénom + nom. La page dépôt ne les demande plus :
+  // on utilise des valeurs par défaut dérivées du compte si absents.
+  const providedName = String(name || '').trim().replace(/\s+/g, ' ');
+  if (providedName && (providedName.length < 2 || providedName.length > 80)) {
+    return res.status(400).json({ error: 'Nom complet invalide.' });
   }
-  const emailClean = String(email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailClean) || emailClean.length > 120) {
+  const fullName = providedName || 'Client KOUZ HOUS';
+
+  const providedEmail = String(email || '').trim().toLowerCase();
+  if (
+    providedEmail &&
+    (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(providedEmail) || providedEmail.length > 120)
+  ) {
     return res.status(400).json({ error: 'Adresse email invalide.' });
   }
+  const emailClean = providedEmail || `client.${p.replace(/\D/g, '')}@kouzhous.com`;
+
   const nameParts = fullName.split(' ');
-  const firstName = nameParts[0];
+  const firstName = nameParts[0] || 'Client';
   const lastName = nameParts.slice(1).join(' ') || 'KOUZ';
 
   if (!SASPAY_SECRET_KEY) {
@@ -390,6 +450,7 @@ router.post('/deposit', async (req, res) => {
         returnUrl: `${APP_BASE_URL}/depot?ref=${encodeURIComponent(reference)}`,
         metadata: { reference, userId },
         idempotencyKey: reference,
+        feeChargeMode: 'ADD_ON',
       });
     } catch (err) {
       const code = err.code != null ? String(err.code) : 'provider_error';
@@ -431,7 +492,7 @@ router.post('/deposit', async (req, res) => {
     if (localStatus === 'success') {
       credited = await creditDeposit(tx.id);
       if (credited) {
-        await notifyUser(
+        notifyUser(
           userId,
           'Dépôt confirmé',
           `Votre dépôt de ${amt} FCFA via ${net.name} a été crédité.`,
@@ -440,7 +501,7 @@ router.post('/deposit', async (req, res) => {
       }
     }
 
-    await notifyAdmins(
+    notifyAdmins(
       'Nouvelle demande de dépôt',
       `${req.session.phone || 'Un membre'} a initié un dépôt de ${amt} FCFA via ${net.name}.`,
       'info'
@@ -512,7 +573,7 @@ router.get('/deposit/:reference/status', async (req, res) => {
           if (credited) {
             await mergeTxDetails(tx.id, details);
             details.balance = credited.depot;
-            await notifyUser(
+            notifyUser(
               userId,
               'Dépôt confirmé',
               `Votre dépôt de ${Number(tx.amount)} FCFA a été crédité sur votre solde.`,
@@ -522,7 +583,7 @@ router.get('/deposit/:reference/status', async (req, res) => {
         } else if (['failed', 'cancelled', 'refunded'].includes(mapped)) {
           status = mapped === 'refunded' ? 'failed' : mapped;
           await mergeTxDetails(tx.id, details, status);
-          await notifyUser(
+          notifyUser(
             userId,
             'Dépôt non abouti',
             `Votre dépôt de ${Number(tx.amount)} FCFA n'a pas abouti. Vous pouvez réessayer.`,

@@ -92,25 +92,10 @@
           <div class="depot-step">
             <span class="depot-step-num">4</span>
             <div>
-              <h2>Vos informations</h2>
-              <p>Le reçu de paiement sera associé à ces coordonnées.</p>
+              <h2>Votre numéro Mobile Money</h2>
+              <p id="deposit-phone-hint">Numéro associé au compte Mobile Money.</p>
             </div>
           </div>
-
-          <label class="depot-field">
-            <span>Nom complet</span>
-            <div class="depot-input-wrap">
-              <input id="deposit-name" type="text" autocomplete="name" placeholder="Ex : Awa Sossou" />
-            </div>
-          </label>
-          <label class="depot-field">
-            <span>Adresse email</span>
-            <div class="depot-input-wrap">
-              <input id="deposit-email" type="email" autocomplete="email" placeholder="Ex : awa@example.com" />
-            </div>
-          </label>
-
-          <span class="depot-phone-label" id="deposit-phone-hint">Numéro Mobile Money</span>
           <div class="depot-phone-row">
             <span class="depot-prefix" id="deposit-prefix">+228</span>
             <input id="deposit-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="90 12 34 56" />
@@ -126,9 +111,9 @@
 
           <div class="depot-summary">
             <div><span>Montant du dépôt</span><b id="summary-amount">0 FCFA</b></div>
-            <div><span>Frais KOUZ HOUS</span><b class="free">0 FCFA</b></div>
-            <div class="depot-summary-total"><span>Total à payer</span><b id="summary-total">0 FCFA</b></div>
-            <p class="depot-summary-note">Des frais opérateur peuvent s'appliquer selon votre réseau.</p>
+            <div><span>Frais opérateur estimés</span><b id="summary-fee">—</b></div>
+            <div class="depot-summary-total"><span id="summary-total-label">Total débité</span><b id="summary-total">0 FCFA</b></div>
+            <p class="depot-summary-note" id="summary-note">Les frais opérateur sont ajoutés au montant du dépôt.</p>
           </div>
 
           <button type="submit" class="depot-submit" id="deposit-submit">
@@ -185,7 +170,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/js/common.js"></script>
-  <script src="/js/depot.js?v=3"></script>
+  <script src="/js/depot.js?v=4"></script>
 </body>
 </html>
 
