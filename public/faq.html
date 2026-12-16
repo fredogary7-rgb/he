@@ -3,42 +3,187 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f4f9ff" />
   <title>FAQ — KOUZ HOUS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/page.css" />
+  <link rel="stylesheet" href="/css/pages.css?v=1" />
 </head>
 <body class="page-body">
-  <header class="page-topbar">
-    <a href="/dashboard" class="page-back">← Retour</a>
-    <h1>FAQ</h1>
+  <header class="shell-topbar">
+    <div class="shell-topbar-inner">
+      <a href="/dashboard" class="shell-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Tableau de bord
+      </a>
+      <a href="/dashboard" class="shell-brand">
+        <span class="shell-mark">K</span>
+        <span class="shell-brand-name">KOUZ <b>HOUS</b></span>
+      </a>
+      <span class="shell-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Espace sécurisé
+      </span>
+    </div>
   </header>
-  <main class="page-content">
-    <details class="faq-item" open>
-      <summary>Comment déposer de l'argent ?</summary>
-      <p>Les dépôts se font via Mobile Money. Le dépôt minimum est de 2 500 FCFA. Une fois validé, le montant est crédité sur votre solde dépôt.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Comment acheter un produit ?</summary>
-      <p>Rendez-vous dans l'onglet Produits, choisissez un plan, puis appuyez sur « Acheter ». Le montant est débité de votre solde dépôt après confirmation.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Comment sont calculés mes revenus ?</summary>
-      <p>Chaque produit affiche un revenu quotidien et un revenu total sur 35 jours. Les revenus sont versés sur votre solde revenu.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Comment retirer mes gains ?</summary>
-      <p>Le retrait minimum est de 1 600 FCFA, avec des frais de retrait de 10 %.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Comment fonctionne le parrainage ?</summary>
-      <p>Vous gagnez des commissions sur 3 niveaux : 10 % (niveau 1), 3 % (niveau 2) et 1 % (niveau 3). Partagez votre lien depuis l'onglet Team.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Y a-t-il un bonus à l'inscription ?</summary>
-      <p>Oui, un bonus d'inscription de 700 FCFA est offert.</p>
-    </details>
+
+  <main class="shell-main">
+    <section class="page-hero">
+      <span class="page-hero-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </span>
+      <div class="page-hero-text">
+        <p class="page-eyebrow">Aide & informations</p>
+        <h1>Questions <span>fréquentes</span></h1>
+        <p>Tout ce qu'il faut savoir sur les dépôts, les produits VIP, vos revenus et vos retraits.</p>
+        <div class="hero-chips">
+          <span><b>7</b> réponses</span>
+          <span>Mis à jour décembre 2026</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-card faq-card">
+      <div class="faq-tools">
+        <div class="faq-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="faq-search" placeholder="Rechercher une question…" autocomplete="off" />
+        </div>
+        <span class="faq-count" id="faq-count">7 questions</span>
+      </div>
+
+      <div class="faq-list" id="faq-list">
+        <details class="faq-item" data-keywords="dépôt depot déposer argent mobile money saspay 2500" open>
+          <summary>
+            <span class="faq-cat">Dépôts</span>
+            <span class="faq-q">Comment déposer de l'argent ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Les dépôts se font via <strong>Mobile Money</strong> (Togocel, Moov, MTN, Orange, Wave, Celtiis, Mobi Cash selon votre pays). Le dépôt minimum est de <strong>2 500 FCFA</strong>. Une fois le paiement confirmé, le montant est crédité automatiquement sur votre solde dépôt.</p>
+          </div>
+        </details>
+
+        <details class="faq-item" data-keywords="acheter produit plan vip investir achat">
+          <summary>
+            <span class="faq-cat">Produits</span>
+            <span class="faq-q">Comment acheter un produit ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Rendez-vous dans l'onglet <strong>Produits</strong>, choisissez une offre VIP (VIP1 à VIP8), puis appuyez sur « Acheter ». Le montant est débité de votre solde dépôt après confirmation.</p>
+          </div>
+        </details>
+
+        <details class="faq-item" data-keywords="revenus calcul quotidien total 100 jours versement">
+          <summary>
+            <span class="faq-cat">Revenus</span>
+            <span class="faq-q">Comment sont calculés mes revenus ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Chaque produit affiche un <strong>revenu quotidien</strong> et un <strong>revenu total sur 100 jours</strong>. Les revenus sont versés sur votre solde revenu et restent consultables dans votre historique.</p>
+          </div>
+        </details>
+
+        <details class="faq-item" data-keywords="retrait retirer gains minimum 1600 frais 10 mobile money">
+          <summary>
+            <span class="faq-cat">Retraits</span>
+            <span class="faq-q">Comment retirer mes gains ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Le retrait minimum est de <strong>1 600 FCFA</strong>, avec des frais de retrait de <strong>10 %</strong>. La demande est envoyée vers votre portefeuille Mobile Money puis traitée par notre équipe.</p>
+          </div>
+        </details>
+
+        <details class="faq-item" data-keywords="parrainage équipe commission 10 3 1 lien filleuls">
+          <summary>
+            <span class="faq-cat">Parrainage</span>
+            <span class="faq-q">Comment fonctionne le parrainage ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Vous gagnez des commissions sur 3 niveaux : <strong>10 %</strong> (niveau 1), <strong>3 %</strong> (niveau 2) et <strong>1 %</strong> (niveau 3). Partagez votre lien depuis l'onglet « Mon équipe » du tableau de bord.</p>
+          </div>
+        </details>
+
+        <details class="faq-item" data-keywords="bonus inscription 700 offert bienvenue">
+          <summary>
+            <span class="faq-cat">Bonus</span>
+            <span class="faq-q">Y a-t-il un bonus à l'inscription ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Oui, un <strong>bonus d'inscription de 700 FCFA</strong> est offert à la création de votre compte.</p>
+          </div>
+        </details>
+
+        <details class="faq-item" data-keywords="sécurité paiement saspay sécurisé opérateur validation téléphone">
+          <summary>
+            <span class="faq-cat">Sécurité</span>
+            <span class="faq-q">Le paiement est-il sécurisé ?</span>
+            <span class="faq-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="faq-answer">
+            <p>Oui. Les paiements Mobile Money sont opérés par <strong>SasPay</strong>. Vous validez toujours la demande sur votre téléphone (push USSD) ou sur une page de paiement sécurisée selon votre opérateur. KOUZ HOUS ne stocke jamais votre code Mobile Money.</p>
+          </div>
+        </details>
+      </div>
+
+      <p class="faq-empty" id="faq-empty" hidden>Aucune question ne correspond à votre recherche.</p>
+    </section>
+
+    <section class="faq-cta">
+      <div>
+        <b>Vous ne trouvez pas votre réponse ?</b>
+        <span>Notre service client vous répond directement depuis votre espace.</span>
+      </div>
+      <div class="cta-actions">
+        <a href="/espace-client" class="btn primary">Contacter le support</a>
+        <a href="/conditions" class="btn ghost">Voir les conditions</a>
+      </div>
+    </section>
   </main>
+
+  <footer class="shell-footer">
+    <span>© 2026 KOUZ HOUS — Investissement FCFA</span>
+    <nav>
+      <a href="/faq">FAQ</a>
+      <a href="/conditions">Conditions</a>
+      <a href="/a-propos">À propos</a>
+      <a href="/vip">Programme VIP</a>
+    </nav>
+  </footer>
+
+  <script>
+    (function () {
+      var input = document.getElementById('faq-search');
+      var items = Array.prototype.slice.call(document.querySelectorAll('.faq-item'));
+      var count = document.getElementById('faq-count');
+      var empty = document.getElementById('faq-empty');
+
+      function update() {
+        var q = (input.value || '').trim().toLowerCase();
+        var visible = 0;
+        items.forEach(function (item) {
+          var text = ((item.dataset.keywords || '') + ' ' + item.textContent).toLowerCase();
+          var show = !q || text.indexOf(q) !== -1;
+          item.hidden = !show;
+          if (show) {
+            visible += 1;
+            if (q) item.open = true;
+          }
+        });
+        count.textContent = visible + (visible > 1 ? ' questions' : ' question');
+        empty.hidden = visible > 0;
+      }
+
+      input.addEventListener('input', update);
+      update();
+    })();
+  </script>
 </body>
 </html>
+

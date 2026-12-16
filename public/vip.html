@@ -3,24 +3,111 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f4f9ff" />
   <title>Programme VIP — KOUZ HOUS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/page.css" />
+  <link rel="stylesheet" href="/css/pages.css?v=1" />
 </head>
 <body class="page-body">
-  <header class="page-topbar">
-    <a href="/dashboard" class="page-back">← Retour</a>
-    <h1>Programme VIP</h1>
+  <header class="shell-topbar">
+    <div class="shell-topbar-inner">
+      <a href="/dashboard" class="shell-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Tableau de bord
+      </a>
+      <a href="/dashboard" class="shell-brand">
+        <span class="shell-mark">K</span>
+        <span class="shell-brand-name">KOUZ <b>HOUS</b></span>
+      </a>
+      <span class="shell-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Espace sécurisé
+      </span>
+    </div>
   </header>
-  <main class="page-content">
-    <div class="page-section"><p>Le programme VIP récompense les membres les plus actifs de KOUZ HOUS selon leur volume d'investissement et la taille de leur équipe.</p></div>
-    <div class="vip-tier"><span class="vip-tier-badge" style="background:rgba(180,140,90,.25)">🥉</span><div class="vip-tier-info"><b>Bronze</b><p>Premier niveau : investissement régulier.</p></div></div>
-    <div class="vip-tier"><span class="vip-tier-badge" style="background:rgba(200,200,205,.22)">🥈</span><div class="vip-tier-info"><b>Argent</b><p>Niveau intermédiaire : support prioritaire.</p></div></div>
-    <div class="vip-tier"><span class="vip-tier-badge" style="background:rgba(246,185,59,.22)">🥇</span><div class="vip-tier-info"><b>Or</b><p>Niveau avancé : accès prioritaire aux offres.</p></div></div>
-    <div class="vip-tier"><span class="vip-tier-badge" style="background:rgba(16,185,129,.22)">💎</span><div class="vip-tier-info"><b>Diamant</b><p>Niveau élite : avantages exclusifs.</p></div></div>
+
+  <main class="shell-main">
+    <section class="page-hero">
+      <span class="page-hero-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+      </span>
+      <div class="page-hero-text">
+        <p class="page-eyebrow">Fidélité & avantages</p>
+        <h1>Programme <span>VIP</span></h1>
+        <p>Le programme VIP récompense les membres les plus actifs de KOUZ HOUS selon leur volume d'investissement et la taille de leur équipe.</p>
+        <div class="hero-chips">
+          <span>4 niveaux</span>
+          <span>Avantages progressifs</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="vip-grid">
+      <article class="vip-card bronze">
+        <div class="vip-top">
+          <span class="vip-badge">🥉</span>
+          <span class="vip-level">Niveau 1</span>
+        </div>
+        <h2>Bronze</h2>
+        <p>Premier niveau : investissement régulier.</p>
+        <div class="vip-bar"><span style="width:25%"></span></div>
+      </article>
+
+      <article class="vip-card silver">
+        <div class="vip-top">
+          <span class="vip-badge">🥈</span>
+          <span class="vip-level">Niveau 2</span>
+        </div>
+        <h2>Argent</h2>
+        <p>Niveau intermédiaire : support prioritaire.</p>
+        <div class="vip-bar"><span style="width:50%"></span></div>
+      </article>
+
+      <article class="vip-card gold">
+        <div class="vip-top">
+          <span class="vip-badge">🥇</span>
+          <span class="vip-level">Niveau 3</span>
+        </div>
+        <h2>Or</h2>
+        <p>Niveau avancé : accès prioritaire aux offres.</p>
+        <div class="vip-bar"><span style="width:75%"></span></div>
+      </article>
+
+      <article class="vip-card diamond">
+        <div class="vip-top">
+          <span class="vip-badge">💎</span>
+          <span class="vip-level">Niveau 4</span>
+        </div>
+        <h2>Diamant</h2>
+        <p>Niveau élite : avantages exclusifs.</p>
+        <div class="vip-bar"><span style="width:100%"></span></div>
+      </article>
+    </div>
+
     <p class="page-note">Les seuils et avantages de chaque niveau sont susceptibles d'évoluer.</p>
+
+    <section class="cta-band" style="margin-top:16px">
+      <div>
+        <h2>Passez au niveau supérieur</h2>
+        <p>Investissez dans les offres VIP et développez votre équipe pour progresser.</p>
+      </div>
+      <div class="cta-actions">
+        <a href="/dashboard#produits" class="btn primary">Voir les produits</a>
+        <a href="/depot" class="btn gold">Faire un dépôt</a>
+      </div>
+    </section>
   </main>
+
+  <footer class="shell-footer">
+    <span>© 2026 KOUZ HOUS — Investissement FCFA</span>
+    <nav>
+      <a href="/faq">FAQ</a>
+      <a href="/conditions">Conditions</a>
+      <a href="/a-propos">À propos</a>
+      <a href="/vip">Programme VIP</a>
+    </nav>
+  </footer>
 </body>
 </html>
