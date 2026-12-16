@@ -1204,25 +1204,29 @@
 
     grid.innerHTML = (products || [])
       .map((p, i) => {
+        const disabled = p.isActive === false;
         return (
-          '<article class="prod-card" style="animation-delay:' + (i * 60) + 'ms">' +
+          '<article class="prod-card' + (disabled ? ' is-disabled' : '') + '" style="animation-delay:' + (i * 60) + 'ms">' +
           '<div class="prod-card-img"><img src="' + p.image + '" alt="' + p.name + '" /></div>' +
           '<div class="prod-card-body">' +
-          '<div class="prod-card-name">' + p.name + '</div>' +
+          '<div class="prod-card-name">' + p.name +
+          (disabled ? '<span class="prod-off-badge">Indisponible</span>' : '') + '</div>' +
           '<div class="prod-price">' + formatMoney(p.price) + ' <span>FCFA</span></div>' +
           '<div class="prod-metrics">' +
           '<div class="prod-metric revenue"><span>Revenu / jour</span><b>+' + formatMoney(p.dailyRevenue) + ' FCFA</b></div>' +
           '<div class="prod-metric revenue"><span>Revenu total</span><b>' + formatMoney(p.totalRevenue) + ' FCFA</b></div>' +
           '<div class="prod-metric"><span>Durée</span><b>' + p.durationDays + ' jours</b></div>' +
           '</div>' +
-          '<button type="button" class="prod-btn" data-id="' + p.id + '">Acheter</button>' +
+          (disabled
+            ? '<button type="button" class="prod-btn" disabled>Indisponible</button>'
+            : '<button type="button" class="prod-btn" data-id="' + p.id + '">Acheter</button>') +
           '</div>' +
           '</article>'
         );
       })
       .join('');
 
-    grid.querySelectorAll('.prod-btn').forEach((btn) => {
+    grid.querySelectorAll('.prod-btn[data-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const p = (products || []).find((x) => String(x.id) === btn.dataset.id);
         openBuyConfirm(p);
@@ -1233,7 +1237,7 @@
   let buyProduct = null;
 
   function openBuyConfirm(p) {
-    if (!p) return;
+    if (!p || p.isActive === false) return;
     buyProduct = p;
     document.getElementById('buy-modal-product').textContent = p.name;
     document.getElementById('buy-modal-price').textContent = formatMoney(p.price) + ' FCFA';

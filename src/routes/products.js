@@ -5,14 +5,19 @@ const { PRODUCTS } = require('../catalog');
 
 const router = express.Router();
 
-// Catalogue public : uniquement les produits actifs.
+// Catalogue public : tous les produits restent visibles, avec leur disponibilité.
 router.get('/', async (req, res) => {
   try {
     const states = await pool.query(
-      'SELECT product_id FROM product_settings WHERE is_active = FALSE'
+      'SELECT product_id, is_active FROM product_settings'
     );
-    const disabled = new Set(states.rows.map((r) => Number(r.product_id)));
-    res.json({ products: PRODUCTS.filter((p) => !disabled.has(p.id)) });
+    const byId = new Map(states.rows.map((r) => [Number(r.product_id), r.is_active]));
+    res.json({
+      products: PRODUCTS.map((p) => ({
+        ...p,
+        isActive: byId.has(p.id) ? byId.get(p.id) : true,
+      })),
+    });
   } catch (err) {
     console.error('[products:list]', err);
     return res.status(500).json({ error: 'Impossible de charger le catalogue.' });

@@ -46,7 +46,7 @@
       </div>
 
       <div class="admin-tab" id="tab-products">
-        <p class="admin-hint">Désactivez un produit pour le masquer du catalogue et bloquer les achats. Vous pouvez le réactiver à tout moment.</p>
+        <p class="admin-hint">Désactivez un produit pour bloquer son achat. Il reste visible dans le catalogue, avec le bouton « Acheter » remplacé par « Indisponible ». Vous pouvez le réactiver à tout moment.</p>
         <div class="admin-list" id="products-list"></div>
       </div>
 
@@ -250,7 +250,7 @@
       }
 
       async function toggleProduct(id, name, isActive) {
-        if (!isActive && !confirm('Désactiver ' + name + ' ? Il sera masqué du catalogue et ne pourra plus être acheté.')) return;
+        if (!isActive && !confirm('Désactiver ' + name + ' ? Il restera visible, mais le bouton Acheter sera désactivé.')) return;
         try {
           var res = await fetch('/api/admin/products/' + id + '/toggle', {
             method: 'POST',

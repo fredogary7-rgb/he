@@ -1145,6 +1145,31 @@ body.pro-dash {
 }
 .pro-dash .prod-state.error { color: #be123c; background: #fff5f7; border-color: #ffd4dc; }
 
+/* Produit désactivé : visible mais non achetable */
+.pro-dash .prod-card.is-disabled { opacity: 0.78; }
+.pro-dash .prod-card.is-disabled:hover { border-color: var(--pro-line); box-shadow: 0 12px 28px rgba(37, 99, 235, 0.07); }
+.pro-dash .prod-card.is-disabled .prod-card-img img { filter: grayscale(0.85); }
+.pro-dash .prod-off-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fdecef;
+  color: #be123c;
+  font-size: 0.66rem;
+  font-weight: 700;
+  vertical-align: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.pro-dash .prod-btn:disabled {
+  background: #e8eef6;
+  color: #8a9bb0;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
 /* ---------- Section Historique ---------- */
 .pro-dash .hist-hero {
   background:
