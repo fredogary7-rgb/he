@@ -3,6 +3,7 @@ const { pool } = require('../db');
 const { saveImage } = require('../uploads');
 const { ADMIN_PASSWORD } = require('../config');
 const { notifyUser } = require('../notify');
+const { distributeDepositCommissions } = require('../referrals');
 
 const router = express.Router();
 
@@ -249,27 +250,55 @@ router.get('/transactions', requireAdmin, async (req, res) => {
 // Approuver une transaction en attente (dépôt ou retrait).
 router.post('/transactions/:id/approve', requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id, 10);
+  const client = await pool.connect();
   try {
-    const tx = (await pool.query('SELECT * FROM transactions WHERE id = $1', [id])).rows[0];
-    if (!tx) return res.status(404).json({ error: 'Transaction introuvable.' });
-    if (tx.status !== 'pending') return res.status(400).json({ error: 'Transaction déjà traitée.' });
+    await client.query('BEGIN');
+    const tx = (await client.query('SELECT * FROM transactions WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    if (!tx) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Transaction introuvable.' });
+    }
+    if (tx.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Transaction déjà traitée.' });
+    }
     if (tx.details && tx.details.provider === 'saspay') {
+      await client.query('ROLLBACK');
       return res.status(400).json({
         error: 'Ce dépôt est traité automatiquement par SasPay. Son statut est mis à jour par le prestataire.',
       });
     }
+
+    let commissions = [];
     if (tx.type === 'deposit') {
-      await pool.query(
+      await client.query(
         'INSERT INTO wallets (user_id, depot, revenu) VALUES ($1, $2, 0) ON CONFLICT (user_id) DO UPDATE SET depot = wallets.depot + $2, updated_at = NOW()',
         [tx.user_id, tx.amount]
       );
+      await client.query("UPDATE transactions SET status = 'success' WHERE id = $1", [id]);
+      // Commissions de parrainage sur 3 niveaux, dans la même transaction.
+      commissions = await distributeDepositCommissions(client, { ...tx, status: 'success' });
+    } else {
+      await client.query("UPDATE transactions SET status = 'success' WHERE id = $1", [id]);
     }
-    await pool.query("UPDATE transactions SET status = 'success' WHERE id = $1", [id]);
-    await notifyUser(tx.user_id, 'Opération approuvée', `Votre ${tx.type === 'deposit' ? 'dépôt' : 'retrait'} de ${Number(tx.amount)} FCFA a été validé.`, 'info');
-    return res.json({ success: true });
+    await client.query('COMMIT');
+
+    notifyUser(tx.user_id, 'Opération approuvée', `Votre ${tx.type === 'deposit' ? 'dépôt' : 'retrait'} de ${Number(tx.amount)} FCFA a été validé.`, 'info');
+    commissions.forEach((c) => {
+      notifyUser(
+        c.userId,
+        'Commission de parrainage',
+        `Vous avez reçu ${c.amount} FCFA (niveau ${c.level} · ${c.rate} %) suite au dépôt de ${Number(tx.amount)} FCFA d'un membre de votre équipe.`,
+        'commission'
+      );
+    });
+    return res.json({ success: true, commissions: commissions.length });
   } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
     console.error('[admin:approve]', err);
     return res.status(500).json({ error: 'Erreur serveur.' });
+  } finally {
+    client.release();
   }
 });
 

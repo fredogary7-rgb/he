@@ -18,6 +18,7 @@ const {
   findPayinRate,
   computePayinFee,
 } = require('../saspay');
+const { distributeDepositCommissions } = require('../referrals');
 
 const router = express.Router();
 
@@ -80,9 +81,27 @@ async function creditDeposit(txId) {
        ON CONFLICT (user_id) DO UPDATE SET depot = wallets.depot + $2, updated_at = NOW()`,
       [tx.user_id, tx.amount]
     );
+
+    // Commissions de parrainage (3 niveaux) versées dans la même transaction.
+    const commissions = await distributeDepositCommissions(client, {
+      ...tx,
+      status: 'success',
+    });
+
     const w = await client.query('SELECT depot FROM wallets WHERE user_id = $1', [tx.user_id]);
     await client.query('COMMIT');
-    return { tx, depot: Number(w.rows[0].depot) };
+
+    // Notifications après commit (sans bloquer la réponse).
+    commissions.forEach((c) => {
+      notifyUser(
+        c.userId,
+        'Commission de parrainage',
+        `Vous avez reçu ${c.amount} FCFA (niveau ${c.level} · ${c.rate} %) suite au dépôt de ${Number(tx.amount)} FCFA d'un membre de votre équipe.`,
+        'commission'
+      );
+    });
+
+    return { tx, depot: Number(w.rows[0].depot), commissions };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

@@ -1,14 +1,8 @@
 const express = require('express');
 const { pool } = require('../db');
+const { REFERRAL_LEVELS } = require('../referrals');
 
 const router = express.Router();
-
-// Taux de commissions de parrainage (règles métier configurées).
-const REFERRAL_LEVELS = [
-  { level: 1, rate: 10, label: 'Filleuls directs' },
-  { level: 2, rate: 3, label: 'Filleuls de vos filleuls' },
-  { level: 3, rate: 1, label: 'Troisième génération' },
-];
 
 // Middleware : seul un utilisateur connecté peut consulter son équipe.
 router.use((req, res, next) => {
@@ -67,13 +61,12 @@ router.get('/', async (req, res) => {
       activeMembers = active.rows[0].count;
     }
 
-    // 4. Commissions générées (revenu du portefeuille de l'utilisateur)
-    await pool.query(
-      'INSERT INTO wallets (user_id, depot, revenu) VALUES ($1, 0, 0) ON CONFLICT (user_id) DO NOTHING',
+    // 4. Commissions de parrainage réellement versées (table commissions)
+    const commissionsRes = await pool.query(
+      'SELECT COALESCE(SUM(amount), 0)::float AS total FROM commissions WHERE user_id = $1',
       [userId]
     );
-    const wallet = await pool.query('SELECT revenu FROM wallets WHERE user_id = $1', [userId]);
-    const commissions = Number(wallet.rows[0].revenu);
+    const commissions = Number(commissionsRes.rows[0].total);
 
     return res.json({
       referralCode,

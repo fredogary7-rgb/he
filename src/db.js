@@ -81,6 +81,20 @@ async function initSchema() {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS wheel_spins_user_date_idx ON wheel_spins (user_id, spin_date);
+
+    CREATE TABLE IF NOT EXISTS commissions (
+      id                     SERIAL PRIMARY KEY,
+      source_transaction_id  INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+      user_id                INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      level                  SMALLINT NOT NULL,
+      rate                   NUMERIC(5, 2) NOT NULL,
+      amount                 NUMERIC(12, 2) NOT NULL,
+      created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT commissions_source_user_level_unique
+        UNIQUE (source_transaction_id, user_id, level)
+    );
+
+    CREATE INDEX IF NOT EXISTS commissions_user_id_idx ON commissions (user_id, created_at DESC);
   `);
 
   // Migrations pour les bases déjà existantes.
