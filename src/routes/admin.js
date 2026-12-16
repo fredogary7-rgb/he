@@ -4,6 +4,7 @@ const { saveImage } = require('../uploads');
 const { ADMIN_PASSWORD } = require('../config');
 const { notifyUser } = require('../notify');
 const { distributeDepositCommissions } = require('../referrals');
+const { PRODUCTS } = require('../catalog');
 
 const router = express.Router();
 
@@ -325,6 +326,53 @@ router.post('/transactions/:id/reject', requireAdmin, async (req, res) => {
     return res.json({ success: true });
   } catch (err) {
     console.error('[admin:reject]', err);
+    return res.status(500).json({ error: 'Erreur serveur.' });
+  }
+});
+
+// --- Catalogue produits : activation / désactivation ---
+router.get('/products', requireAdmin, async (req, res) => {
+  try {
+    const states = (
+      await pool.query('SELECT product_id, is_active FROM product_settings')
+    ).rows;
+    const byId = new Map(states.map((s) => [Number(s.product_id), s.is_active]));
+    const products = PRODUCTS.map((p) => ({
+      ...p,
+      isActive: byId.has(p.id) ? byId.get(p.id) : true,
+    }));
+    return res.json({ products });
+  } catch (err) {
+    console.error('[admin:products]', err);
+    return res.status(500).json({ error: 'Erreur serveur.' });
+  }
+});
+
+router.post('/products/:id/toggle', requireAdmin, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const product = PRODUCTS.find((p) => p.id === id);
+  if (!product) return res.status(404).json({ error: 'Produit introuvable.' });
+
+  const { isActive } = req.body || {};
+  if (typeof isActive !== 'boolean') {
+    return res.status(400).json({ error: 'Statut du produit invalide.' });
+  }
+
+  try {
+    const r = await pool.query(
+      `INSERT INTO product_settings (product_id, is_active, updated_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (product_id)
+       DO UPDATE SET is_active = $2, updated_at = NOW()
+       RETURNING is_active`,
+      [id, isActive]
+    );
+    return res.json({
+      success: true,
+      product: { id, name: product.name, isActive: r.rows[0].is_active },
+    });
+  } catch (err) {
+    console.error('[admin:product-toggle]', err);
     return res.status(500).json({ error: 'Erreur serveur.' });
   }
 });

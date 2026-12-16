@@ -95,6 +95,12 @@ async function initSchema() {
     );
 
     CREATE INDEX IF NOT EXISTS commissions_user_id_idx ON commissions (user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS product_settings (
+      product_id  INTEGER PRIMARY KEY,
+      is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
   // Migrations pour les bases déjà existantes.

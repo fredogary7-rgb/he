@@ -1,25 +1,22 @@
 const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../db');
+const { PRODUCTS } = require('../catalog');
 
 const router = express.Router();
 
-// Catalogue des produits (offres d'investissement KOUZ HOUS).
-// Revenu total = revenu quotidien × durée (100 jours) pour chaque offre VIP.
-const PRODUCTS = [
-  { id: 1, name: 'VIP1', price: 3000, dailyRevenue: 600, totalRevenue: 60000, durationDays: 100, image: '/images/moto1.jpg' },
-  { id: 2, name: 'VIP2', price: 8000, dailyRevenue: 2000, totalRevenue: 200000, durationDays: 100, image: '/images/velo.jpg' },
-  { id: 3, name: 'VIP3', price: 20000, dailyRevenue: 5400, totalRevenue: 540000, durationDays: 100, image: '/images/casque.jpg' },
-  { id: 4, name: 'VIP4', price: 40000, dailyRevenue: 12000, totalRevenue: 1200000, durationDays: 100, image: '/images/rol.jpg' },
-  { id: 5, name: 'VIP5', price: 80000, dailyRevenue: 26000, totalRevenue: 2600000, durationDays: 100, image: '/images/pous.jpg' },
-  { id: 6, name: 'VIP6', price: 150000, dailyRevenue: 53000, totalRevenue: 5300000, durationDays: 100, image: '/images/vent.jpg' },
-  { id: 7, name: 'VIP7', price: 300000, dailyRevenue: 120000, totalRevenue: 12000000, durationDays: 100, image: '/images/moto3.jpg' },
-  { id: 8, name: 'VIP8', price: 600000, dailyRevenue: 260000, totalRevenue: 26000000, durationDays: 100, image: '/images/moto4.jpg' },
-];
-
-// Catalogue public (aucune authentification requise).
-router.get('/', (req, res) => {
-  res.json({ products: PRODUCTS });
+// Catalogue public : uniquement les produits actifs.
+router.get('/', async (req, res) => {
+  try {
+    const states = await pool.query(
+      'SELECT product_id FROM product_settings WHERE is_active = FALSE'
+    );
+    const disabled = new Set(states.rows.map((r) => Number(r.product_id)));
+    res.json({ products: PRODUCTS.filter((p) => !disabled.has(p.id)) });
+  } catch (err) {
+    console.error('[products:list]', err);
+    return res.status(500).json({ error: 'Impossible de charger le catalogue.' });
+  }
 });
 
 // Achat d'un produit : débite le solde "depot" (transaction atomique).
@@ -35,6 +32,15 @@ router.post('/:id/buy', async (req, res) => {
   }
 
   try {
+    // Un produit désactivé depuis l'admin ne peut plus être acheté.
+    const state = await pool.query(
+      'SELECT is_active FROM product_settings WHERE product_id = $1',
+      [productId]
+    );
+    if (state.rowCount && state.rows[0].is_active === false) {
+      return res.status(400).json({ error: 'Ce produit est momentanément indisponible.' });
+    }
+
     // Débit atomique : ne réussit que si le solde dépôt est suffisant.
     const debitRes = await pool.query(
       'UPDATE wallets SET depot = depot - $1, updated_at = NOW() WHERE user_id = $2 AND depot >= $1 RETURNING depot',

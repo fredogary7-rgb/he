@@ -1197,6 +1197,11 @@
     const grid = document.getElementById('prod-grid');
     if (!grid) return;
 
+    if (!products || !products.length) {
+      grid.innerHTML = '<div class="prod-state">Aucun produit disponible pour le moment.</div>';
+      return;
+    }
+
     grid.innerHTML = (products || [])
       .map((p, i) => {
         return (

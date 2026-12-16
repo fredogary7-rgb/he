@@ -70,3 +70,17 @@
 .admin-modal-actions button { flex: 1; height: 42px; border: none; border-radius: 10px; font-family: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
 .admin-modal-cancel { background: rgba(255, 255, 255, 0.08); color: #cfe3da; }
 .admin-modal-confirm { background: linear-gradient(135deg, var(--gold), #f6c45e); color: #06231b; }
+
+/* --- Produits : activation / désactivation --- */
+.admin-hint { margin: 0 0 12px; color: #9fbcae; font-size: 0.82rem; line-height: 1.5; }
+.admin-prod-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.product-row.is-off { opacity: 0.62; border-color: rgba(229, 72, 77, 0.3); background: rgba(229, 72, 77, 0.06); }
+.product-row .admin-row-main b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
