@@ -45,7 +45,7 @@ const WITHDRAWAL_SERVICES = {
 
 // Règles de retrait (alignées sur les valeurs affichées dans le dashboard).
 const WITHDRAWAL_RULES = {
-  minAmount: 1600, // FCFA
+  minAmount: 1000, // FCFA
   feeRate: 0.1, // 10 %
 };
 

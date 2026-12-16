@@ -1287,7 +1287,7 @@
   // ---- Page Retrait ----
   const withdrawState = {
     services: {},
-    rules: { minAmount: 1600, feeRate: 0.1 },
+    rules: { minAmount: 1000, feeRate: 0.1 },
     balance: 0,
     country: null,
     service: null,
@@ -1484,7 +1484,7 @@
   function renderWithdrawQuick() {
     const wrap = document.getElementById('withdraw-quick');
     if (!wrap) return;
-    const min = Number(withdrawState.rules.minAmount) || 1600;
+    const min = Number(withdrawState.rules.minAmount) || 1000;
     const balance = Math.floor(Number(withdrawState.balance) || 0);
     const values = [min, 5000, 10000, 25000, 50000].filter(
       (v, i, arr) => v >= min && v <= balance && arr.indexOf(v) === i

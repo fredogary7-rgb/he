@@ -158,9 +158,10 @@ router.post('/withdraw', async (req, res) => {
     return res.status(400).json({ error: 'Montant invalide.' });
   }
   if (amt < WITHDRAWAL_RULES.minAmount) {
+    const minLabel = WITHDRAWAL_RULES.minAmount.toLocaleString('fr-FR');
     return res
       .status(400)
-      .json({ error: `Le montant minimum de retrait est de ${WITHDRAWAL_RULES.minAmount} FCFA.` });
+      .json({ error: `Le montant minimum de retrait est de ${minLabel} FCFA.` });
   }
 
   // --- Validation du pays ---
