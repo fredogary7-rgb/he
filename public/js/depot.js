@@ -114,6 +114,13 @@
       bindFormEvents();
       bindOverlayEvents();
 
+      // Préremplit les coordonnées mémorisées localement (nom + email).
+      try {
+        const savedContact = JSON.parse(localStorage.getItem('kouz_deposit_contact') || '{}');
+        if (savedContact.name && $('deposit-name')) $('deposit-name').value = savedContact.name;
+        if (savedContact.email && $('deposit-email')) $('deposit-email').value = savedContact.email;
+      } catch (e) {}
+
       const countries = state.config.countries || [];
       if (!countries.length) {
         showAlert('Aucun pays de dépôt disponible pour le moment.', 'error');
@@ -375,6 +382,8 @@
     const digits = phoneRaw.replace(/\D/g, '');
     const otp = ($('deposit-otp').value || '').trim();
     const needsOtp = !!(state.network && state.network.requiresOtpPrepayment);
+    const name = ($('deposit-name').value || '').trim().replace(/\s+/g, ' ');
+    const email = ($('deposit-email').value || '').trim();
 
     if (!amount || amount < min) {
       errorEl.textContent = 'Le montant minimum est de ' + money(min) + ' FCFA.';
@@ -392,6 +401,16 @@
     }
     if (!state.network) {
       errorEl.textContent = 'Veuillez choisir un opérateur Mobile Money.';
+      return;
+    }
+    if (name.length < 2) {
+      errorEl.textContent = 'Indiquez votre nom complet.';
+      $('deposit-name').focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      errorEl.textContent = 'Indiquez une adresse email valide.';
+      $('deposit-email').focus();
       return;
     }
     if (digits.length < 8 || digits.length > 15) {
@@ -414,9 +433,15 @@
       country: state.country.name,
       network: state.network.code,
       phone: phoneRaw,
+      name: name,
+      email: email,
     };
     if (otp) payload.otp = otp;
     if (state.retryReference) payload.reference = state.retryReference;
+
+    try {
+      localStorage.setItem('kouz_deposit_contact', JSON.stringify({ name: name, email: email }));
+    } catch (e) {}
 
     try {
       const { res, data } = await fetchJSON('/api/wallet/deposit', {
@@ -774,6 +799,11 @@
         clearRetry();
       });
     }
+
+    ['deposit-name', 'deposit-email'].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener('input', () => clearRetry());
+    });
   }
 
   function bindOverlayEvents() {

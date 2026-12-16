@@ -284,7 +284,14 @@
 }
 
 /* Champs */
-.depot-field { display: block; margin-bottom: 6px; }
+.depot-field { display: block; margin-bottom: 12px; }
+.depot-phone-label {
+  display: block;
+  margin: 4px 0 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--dk-muted);
+}
 .depot-field > span {
   display: block;
   margin-bottom: 6px;

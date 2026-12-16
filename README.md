@@ -127,7 +127,7 @@ La page `/depot` initie un paiement **softpay** SasPay puis suit son statut.
 | Endpoint | Description |
 |---|---|
 | `GET /api/wallet/deposit/networks` | Pays, opérateurs officiels, devise, minimum/maximum |
-| `POST /api/wallet/deposit` | Initie le paiement (`amount`, `country`, `network`, `phone`, `otp?`, `reference?`) |
+| `POST /api/wallet/deposit` | Initie le paiement (`amount`, `country`, `network`, `name`, `email`, `phone`, `otp?`, `reference?`) |
 | `GET /api/wallet/deposit/:reference/status` | Vérifie SasPay, crédite le solde une seule fois, renvoie le statut |
 
 Fonctionnement :

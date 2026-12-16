@@ -248,7 +248,7 @@ router.get('/deposit/networks', (req, res) => {
 // Initie un dépôt Mobile Money via SasPay (paiement softpay).
 router.post('/deposit', async (req, res) => {
   const userId = req.session.userId;
-  const { amount, country, network, phone, otp, description, reference: requestedRef } = req.body || {};
+  const { amount, country, network, phone, name, email, otp, description, reference: requestedRef } = req.body || {};
 
   // --- Validations ---
   const amt = Number(amount);
@@ -274,6 +274,19 @@ router.post('/deposit', async (req, res) => {
   if (!isValidInternationalPhone(p)) {
     return res.status(400).json({ error: 'Numéro de téléphone invalide.' });
   }
+
+  // SasPay exige email, prénom et nom en plus du téléphone.
+  const fullName = String(name || '').trim().replace(/\s+/g, ' ');
+  if (fullName.length < 2 || fullName.length > 80) {
+    return res.status(400).json({ error: 'Indiquez votre nom complet.' });
+  }
+  const emailClean = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailClean) || emailClean.length > 120) {
+    return res.status(400).json({ error: 'Adresse email invalide.' });
+  }
+  const nameParts = fullName.split(' ');
+  const firstName = nameParts[0];
+  const lastName = nameParts.slice(1).join(' ') || 'KOUZ';
 
   if (!SASPAY_SECRET_KEY) {
     return res.status(503).json({
@@ -325,7 +338,9 @@ router.post('/deposit', async (req, res) => {
         Number(tx.amount) !== amt ||
         d.country !== cfg.name ||
         d.network !== net.code ||
-        d.phone !== p
+        d.phone !== p ||
+        d.customer_email !== emailClean ||
+        d.customer_name !== fullName
       ) {
         return res
           .status(400)
@@ -347,6 +362,8 @@ router.post('/deposit', async (req, res) => {
         network: net.code,
         network_name: net.name,
         phone: p,
+        customer_name: fullName,
+        customer_email: emailClean,
       };
       const ins = await pool.query(
         "INSERT INTO transactions (user_id, type, amount, status, reference, details) VALUES ($1, 'deposit', $2, 'pending', $3, $4) RETURNING id",
@@ -366,13 +383,16 @@ router.post('/deposit', async (req, res) => {
         network: net.code,
         description: description || 'Recharge portefeuille KOUZ HOUS',
         phone: p,
+        email: emailClean,
+        firstName,
+        lastName,
         otp: otpCode || undefined,
         returnUrl: `${APP_BASE_URL}/depot?ref=${encodeURIComponent(reference)}`,
         metadata: { reference, userId },
         idempotencyKey: reference,
       });
     } catch (err) {
-      const code = err.code || 'provider_error';
+      const code = err.code != null ? String(err.code) : 'provider_error';
       const message = providerErrorMessage(err);
       const retryable = ['provider_unreachable', 'provider_error'].includes(code);
       await mergeTxDetails(
@@ -384,7 +404,7 @@ router.post('/deposit', async (req, res) => {
         },
         retryable ? 'pending' : 'failed'
       );
-      console.error('[wallet:deposit]', code, '-', err.message);
+      console.error('[wallet:deposit]', code, '-', String(err.message || err));
       return res.status(502).json({ error: message, code, reference, retryable });
     }
 

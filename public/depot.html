@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/depot.css?v=1" />
+  <link rel="stylesheet" href="/css/depot.css?v=2" />
 </head>
 <body class="depot-body">
   <div class="depot-bg" aria-hidden="true"></div>
@@ -92,10 +92,25 @@
           <div class="depot-step">
             <span class="depot-step-num">4</span>
             <div>
-              <h2>Votre numéro Mobile Money</h2>
-              <p id="deposit-phone-hint">Numéro associé au compte Mobile Money.</p>
+              <h2>Vos informations</h2>
+              <p>Le reçu de paiement sera associé à ces coordonnées.</p>
             </div>
           </div>
+
+          <label class="depot-field">
+            <span>Nom complet</span>
+            <div class="depot-input-wrap">
+              <input id="deposit-name" type="text" autocomplete="name" placeholder="Ex : Awa Sossou" />
+            </div>
+          </label>
+          <label class="depot-field">
+            <span>Adresse email</span>
+            <div class="depot-input-wrap">
+              <input id="deposit-email" type="email" autocomplete="email" placeholder="Ex : awa@example.com" />
+            </div>
+          </label>
+
+          <span class="depot-phone-label" id="deposit-phone-hint">Numéro Mobile Money</span>
           <div class="depot-phone-row">
             <span class="depot-prefix" id="deposit-prefix">+228</span>
             <input id="deposit-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="90 12 34 56" />
@@ -170,7 +185,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/js/common.js"></script>
-  <script src="/js/depot.js?v=2"></script>
+  <script src="/js/depot.js?v=3"></script>
 </body>
 </html>
 

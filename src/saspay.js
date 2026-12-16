@@ -93,12 +93,46 @@ const DEPOSIT_COUNTRIES = [
 
 class SasPayError extends Error {
   constructor(message, { status, code, details } = {}) {
-    super(message);
+    const text =
+      typeof message === 'string' && message && message !== '[object Object]'
+        ? message
+        : flattenProviderErrors(details) || 'Erreur du service de paiement.';
+    super(text);
     this.name = 'SasPayError';
     this.status = status || 502;
-    this.code = code || 'provider_error';
+    this.code = code != null ? String(code) : 'provider_error';
     this.details = details || null;
   }
+}
+
+// Aplatit les erreurs de validation renvoyées par SasPay (objet/DRF) en texte lisible.
+function flattenProviderErrors(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const data = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+  const out = [];
+  const walk = (node, prefix) => {
+    if (out.length >= 3 || node == null) return;
+    if (typeof node === 'string') {
+      if (node.trim()) out.push(prefix ? prefix + ' : ' + node : node);
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((n) => walk(n, prefix));
+      return;
+    }
+    if (typeof node === 'object') {
+      for (const key of Object.keys(node)) {
+        if (['message', 'detail', 'error'].includes(key) && typeof node[key] === 'string') {
+          if (node[key].trim()) out.push(node[key]);
+          continue;
+        }
+        if (key === 'code') continue;
+        walk(node[key], (prefix ? prefix + '.' : '') + key);
+      }
+    }
+  };
+  walk(data, '');
+  return out.join(' ');
 }
 
 function getCountry(name) {
@@ -152,6 +186,7 @@ function providerErrorMessage(err) {
     prepayment_otp_missing:
       'Votre opérateur exige un code USSD de prépaiement. Saisissez-le puis réessayez.',
     invalid_customer: 'Numéro de téléphone invalide pour cet opérateur.',
+    invalid_email: 'Adresse email invalide.',
     missing_method: 'Veuillez choisir un opérateur Mobile Money.',
     invalid_method: "Cet opérateur n'est pas disponible pour le moment. Choisissez-en un autre.",
     no_route_available:
@@ -161,8 +196,16 @@ function providerErrorMessage(err) {
       "Configuration du marchand invalide (paiement non autorisé). Contactez l'administrateur.",
     provider_unreachable: 'Le service de paiement est momentanément injoignable. Réessayez.',
   };
-  if (err && err.code && messages[err.code]) return messages[err.code];
-  return (err && err.message && String(err.message).slice(0, 180)) || "Le paiement n'a pas pu être initié.";
+  const code = err && err.code != null ? String(err.code) : '';
+  if (code && messages[code]) return messages[code];
+
+  const message = err && err.message;
+  if (typeof message === 'string' && message && message !== '[object Object]') {
+    return message.slice(0, 220);
+  }
+  const fromDetails = err && err.details ? flattenProviderErrors(err.details) : '';
+  if (fromDetails) return fromDetails.slice(0, 220);
+  return "Le paiement n'a pas pu être initié.";
 }
 
 // --- Appel HTTP générique à l'API SasPay ---
@@ -231,6 +274,9 @@ function createSoftpayPayment({
   network,
   description,
   phone,
+  email,
+  firstName,
+  lastName,
   otp,
   returnUrl,
   metadata,
@@ -241,7 +287,12 @@ function createSoftpayPayment({
     currency,
     country,
     network,
-    customer: { phone },
+    customer: {
+      email,
+      first_name: firstName,
+      last_name: lastName,
+      phone,
+    },
     description: description || 'Recharge portefeuille KOUZ HOUS',
   };
   if (otp) body.otp = String(otp).trim();
