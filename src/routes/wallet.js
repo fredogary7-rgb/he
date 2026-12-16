@@ -3,8 +3,24 @@ const crypto = require('crypto');
 const { pool } = require('../db');
 const { COUNTRY_NAMES, WITHDRAWAL_SERVICES, WITHDRAWAL_RULES } = require('../countries');
 const { notifyUser, notifyAdmins } = require('../notify');
+const { APP_BASE_URL, SASPAY_SECRET_KEY } = require('../config');
+const {
+  DEPOSIT_COUNTRIES,
+  getCountry,
+  findNetwork,
+  normalizePhone: toSasPayPhone,
+  isValidInternationalPhone,
+  normalizeStatus,
+  providerErrorMessage,
+  createSoftpayPayment,
+  verifyPayment,
+} = require('../saspay');
 
 const router = express.Router();
+
+// Montant minimum d'un dépôt (FCFA / XAF).
+const DEPOSIT_MIN_AMOUNT = 2500;
+const DEPOSIT_MAX_AMOUNT = 5000000;
 
 // Middleware : seul un utilisateur connecté peut consulter son portefeuille.
 router.use((req, res, next) => {
@@ -23,6 +39,82 @@ function normalizePhone(phone) {
 function isValidPhone(phone) {
   return /^\+?\d{8,15}$/.test(phone);
 }
+
+// --- Helpers dépôt SasPay ---
+
+// Crée le portefeuille s'il n'existe pas encore.
+async function ensureWallet(userId) {
+  await pool.query(
+    'INSERT INTO wallets (user_id, depot, revenu) VALUES ($1, 0, 0) ON CONFLICT (user_id) DO NOTHING',
+    [userId]
+  );
+}
+
+async function depotBalance(userId) {
+  const { rows } = await pool.query('SELECT depot FROM wallets WHERE user_id = $1', [userId]);
+  return rows.length ? Number(rows[0].depot) : 0;
+}
+
+// Crédite un dépôt UNE SEULE FOIS (verrou de ligne + contrôle de statut).
+// Retourne { tx, depot } ou null si la transaction n'était pas en attente.
+async function creditDeposit(txId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT * FROM transactions WHERE id = $1 FOR UPDATE',
+      [txId]
+    );
+    const tx = rows[0];
+    if (!tx || tx.type !== 'deposit' || tx.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    await client.query("UPDATE transactions SET status = 'success' WHERE id = $1", [txId]);
+    await client.query(
+      `INSERT INTO wallets (user_id, depot, revenu) VALUES ($1, $2, 0)
+       ON CONFLICT (user_id) DO UPDATE SET depot = wallets.depot + $2, updated_at = NOW()`,
+      [tx.user_id, tx.amount]
+    );
+    const w = await client.query('SELECT depot FROM wallets WHERE user_id = $1', [tx.user_id]);
+    await client.query('COMMIT');
+    return { tx, depot: Number(w.rows[0].depot) };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Fusionne des champs dans la colonne JSONB details.
+async function mergeTxDetails(txId, patch, status) {
+  if (status) {
+    await pool.query(
+      "UPDATE transactions SET status = $1, details = COALESCE(details, '{}'::jsonb) || $2::jsonb WHERE id = $3",
+      [status, JSON.stringify(patch), txId]
+    );
+  } else {
+    await pool.query(
+      "UPDATE transactions SET details = COALESCE(details, '{}'::jsonb) || $1::jsonb WHERE id = $2",
+      [JSON.stringify(patch), txId]
+    );
+  }
+}
+
+// Vue "paiement" renvoyée au client (jamais de secret).
+function paymentView(details) {
+  const d = details || {};
+  return {
+    id: d.saspay_id || null,
+    status: d.provider_status || null,
+    checkout_url: d.checkout_url || '',
+    instructions: d.instructions || '',
+    bank_transfer: d.bank_transfer || null,
+  };
+}
+
 
 // Récupère le solde (dépôt + revenu). Crée le portefeuille s'il n'existe pas.
 router.get('/', async (req, res) => {
@@ -142,31 +234,301 @@ router.post('/withdraw', async (req, res) => {
   }
 });
 
-// Demande de dépôt (Mobile Money) — en attente de validation admin.
+// Pays, opérateurs et minimum de dépôt (utilisés par la page /depot).
+router.get('/deposit/networks', (req, res) => {
+  return res.json({
+    provider: 'saspay',
+    enabled: !!SASPAY_SECRET_KEY,
+    minAmount: DEPOSIT_MIN_AMOUNT,
+    maxAmount: DEPOSIT_MAX_AMOUNT,
+    countries: DEPOSIT_COUNTRIES,
+  });
+});
+
+// Initie un dépôt Mobile Money via SasPay (paiement softpay).
 router.post('/deposit', async (req, res) => {
   const userId = req.session.userId;
-  const { amount, phone, service, country } = req.body || {};
+  const { amount, country, network, phone, otp, description, reference: requestedRef } = req.body || {};
+
+  // --- Validations ---
   const amt = Number(amount);
-  if (!Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: 'Montant invalide.' });
-  if (amt < 2500) return res.status(400).json({ error: 'Le dépôt minimum est de 2 500 FCFA.' });
-  const p = normalizePhone(phone);
-  if (!isValidPhone(p)) return res.status(400).json({ error: 'Numéro de portefeuille invalide.' });
-  if (!COUNTRY_NAMES.includes(country)) return res.status(400).json({ error: 'Pays invalide.' });
+  if (!Number.isFinite(amt) || amt <= 0) {
+    return res.status(400).json({ error: 'Montant invalide.' });
+  }
+  if (amt < DEPOSIT_MIN_AMOUNT) {
+    return res.status(400).json({ error: `Le dépôt minimum est de ${DEPOSIT_MIN_AMOUNT} FCFA.` });
+  }
+  if (amt > DEPOSIT_MAX_AMOUNT) {
+    return res.status(400).json({ error: `Le dépôt maximum est de ${DEPOSIT_MAX_AMOUNT} FCFA.` });
+  }
+
+  const cfg = getCountry(country);
+  if (!cfg) return res.status(400).json({ error: 'Pays invalide.' });
+
+  const net = findNetwork(cfg, network);
+  if (!net) {
+    return res.status(400).json({ error: 'Choisissez un opérateur Mobile Money valide pour ce pays.' });
+  }
+
+  const p = toSasPayPhone(phone, cfg.dialCode);
+  if (!isValidInternationalPhone(p)) {
+    return res.status(400).json({ error: 'Numéro de téléphone invalide.' });
+  }
+
+  if (!SASPAY_SECRET_KEY) {
+    return res.status(503).json({
+      error: providerErrorMessage({ code: 'provider_not_configured' }),
+      code: 'provider_not_configured',
+    });
+  }
+
+  const otpCode = String(otp || '').trim();
+  if (net.requiresOtpPrepayment && !otpCode) {
+    return res.status(422).json({
+      error: providerErrorMessage({ code: 'prepayment_otp_missing' }),
+      code: 'prepayment_otp_missing',
+      requiresOtp: true,
+    });
+  }
 
   try {
-    const reference = 'DEP' + Date.now().toString() + crypto.randomBytes(2).toString('hex').toUpperCase();
-    await pool.query(
-      "INSERT INTO transactions (user_id, type, amount, status, reference, details) VALUES ($1, 'deposit', $2, 'pending', $3, $4)",
-      [userId, amt, reference, JSON.stringify({ phone: p, service: service || 'Mobile Money', country })]
+    await ensureWallet(userId);
+
+    // --- Réutilisation éventuelle d'une tentative (retry réseau) ---
+    let tx = null;
+    let reference = '';
+    if (requestedRef) {
+      const found = await pool.query(
+        "SELECT * FROM transactions WHERE reference = $1 AND user_id = $2 AND type = 'deposit'",
+        [String(requestedRef).trim(), userId]
+      );
+      tx = found.rows[0] || null;
+      if (!tx) return res.status(404).json({ error: 'Référence de dépôt introuvable.' });
+
+      const d = tx.details || {};
+      if (tx.status === 'success') {
+        return res.json({
+          success: true,
+          alreadyPaid: true,
+          reference: tx.reference,
+          status: 'success',
+          amount: Number(tx.amount),
+          message: 'Ce dépôt a déjà été confirmé.',
+          deposit: await depotBalance(userId),
+          payment: paymentView(d),
+        });
+      }
+      if (!['pending', 'failed'].includes(tx.status)) {
+        return res.status(409).json({ error: 'Cette tentative est terminée. Lancez un nouveau dépôt.' });
+      }
+      if (
+        Number(tx.amount) !== amt ||
+        d.country !== cfg.name ||
+        d.network !== net.code ||
+        d.phone !== p
+      ) {
+        return res
+          .status(400)
+          .json({ error: 'Les informations du dépôt ont changé. Relancez un nouveau dépôt.' });
+      }
+
+      reference = tx.reference;
+      if (tx.status === 'failed') {
+        await mergeTxDetails(tx.id, { error: null, error_code: null }, 'pending');
+      }
+    } else {
+      reference =
+        'DEP' + Date.now().toString() + crypto.randomBytes(2).toString('hex').toUpperCase();
+      const details = {
+        provider: 'saspay',
+        country: cfg.name,
+        country_iso: cfg.iso,
+        currency: cfg.currency,
+        network: net.code,
+        network_name: net.name,
+        phone: p,
+      };
+      const ins = await pool.query(
+        "INSERT INTO transactions (user_id, type, amount, status, reference, details) VALUES ($1, 'deposit', $2, 'pending', $3, $4) RETURNING id",
+        [userId, amt, reference, JSON.stringify(details)]
+      );
+      tx = { id: ins.rows[0].id, details };
+    }
+
+
+    // --- Appel SasPay (idempotent grâce à la référence interne) ---
+    let payment;
+    try {
+      payment = await createSoftpayPayment({
+        amount: amt,
+        currency: cfg.currency,
+        country: cfg.iso,
+        network: net.code,
+        description: description || 'Recharge portefeuille KOUZ HOUS',
+        phone: p,
+        otp: otpCode || undefined,
+        returnUrl: `${APP_BASE_URL}/depot?ref=${encodeURIComponent(reference)}`,
+        metadata: { reference, userId },
+        idempotencyKey: reference,
+      });
+    } catch (err) {
+      const code = err.code || 'provider_error';
+      const message = providerErrorMessage(err);
+      const retryable = ['provider_unreachable', 'provider_error'].includes(code);
+      await mergeTxDetails(
+        tx.id,
+        {
+          error: message,
+          error_code: code,
+          error_at: new Date().toISOString(),
+        },
+        retryable ? 'pending' : 'failed'
+      );
+      console.error('[wallet:deposit]', code, '-', err.message);
+      return res.status(502).json({ error: message, code, reference, retryable });
+    }
+
+    const providerStatus = payment.status || 'PENDING';
+    const localStatus = normalizeStatus(providerStatus);
+    // Si SasPay confirme immédiatement, on laisse la transaction "pending" :
+    // creditDeposit() se charge du passage à "success" et du crédit, en une fois.
+    await mergeTxDetails(
+      tx.id,
+      {
+        saspay_id: payment.id || null,
+        provider_status: providerStatus,
+        checkout_url: payment.checkout_url || null,
+        instructions: payment.instructions || null,
+        bank_transfer: payment.bank_transfer || null,
+        initiated_at: new Date().toISOString(),
+        error: null,
+        error_code: null,
+      },
+      localStatus === 'success' ? 'pending' : localStatus
     );
-    await notifyAdmins('Nouvelle demande de dépôt', `Un dépôt de ${amt} FCFA est en attente de validation.`, 'info');
+
+    let credited = null;
+    if (localStatus === 'success') {
+      credited = await creditDeposit(tx.id);
+      if (credited) {
+        await notifyUser(
+          userId,
+          'Dépôt confirmé',
+          `Votre dépôt de ${amt} FCFA via ${net.name} a été crédité.`,
+          'deposit'
+        );
+      }
+    }
+
+    await notifyAdmins(
+      'Nouvelle demande de dépôt',
+      `${req.session.phone || 'Un membre'} a initié un dépôt de ${amt} FCFA via ${net.name}.`,
+      'info'
+    );
+
+    const message = payment.checkout_url
+      ? 'Complétez votre paiement sur la page sécurisée.'
+      : payment.bank_transfer && payment.bank_transfer.account_number
+        ? 'Effectuez le virement sur le compte indiqué ci-dessous.'
+        : 'Demande envoyée sur votre téléphone. Validez-la pour finaliser le dépôt.';
+
     return res.status(201).json({
       success: true,
-      message: 'Demande de dépôt enregistrée. En attente de validation.',
       reference,
+      amount: amt,
+      currency: cfg.currency,
+      status: localStatus,
+      message,
+      payment: {
+        id: payment.id || null,
+        status: providerStatus,
+        checkout_url: payment.checkout_url || '',
+        instructions: payment.instructions || '',
+        bank_transfer: payment.bank_transfer || null,
+      },
+      deposit: credited ? credited.depot : await depotBalance(userId),
     });
   } catch (err) {
     console.error('[wallet:deposit]', err);
+    return res.status(500).json({ error: 'Erreur serveur.' });
+  }
+});
+
+
+
+// Statut d'un dépôt : vérifie SasPay si nécessaire, crédite une seule fois.
+router.get('/deposit/:reference/status', async (req, res) => {
+  const userId = req.session.userId;
+  const reference = String(req.params.reference || '').trim();
+
+  try {
+    const found = await pool.query(
+      "SELECT * FROM transactions WHERE reference = $1 AND user_id = $2 AND type = 'deposit'",
+      [reference, userId]
+    );
+    const tx = found.rows[0];
+    if (!tx) return res.status(404).json({ error: 'Dépôt introuvable.' });
+
+    let details = tx.details || {};
+    let status = tx.status;
+
+    if (status === 'pending' && details.saspay_id && SASPAY_SECRET_KEY) {
+      try {
+        const payment = await verifyPayment(details.saspay_id);
+        const providerStatus = payment.status || details.provider_status || 'PENDING';
+        const mapped = normalizeStatus(providerStatus);
+
+        details = Object.assign({}, details, {
+          provider_status: providerStatus,
+          last_checked_at: new Date().toISOString(),
+        });
+        if (payment.checkout_url) details.checkout_url = payment.checkout_url;
+        if (payment.instructions) details.instructions = payment.instructions;
+        if (payment.bank_transfer) details.bank_transfer = payment.bank_transfer;
+
+        if (mapped === 'success') {
+          const credited = await creditDeposit(tx.id);
+          status = 'success';
+          if (credited) {
+            await mergeTxDetails(tx.id, details);
+            details.balance = credited.depot;
+            await notifyUser(
+              userId,
+              'Dépôt confirmé',
+              `Votre dépôt de ${Number(tx.amount)} FCFA a été crédité sur votre solde.`,
+              'deposit'
+            );
+          }
+        } else if (['failed', 'cancelled', 'refunded'].includes(mapped)) {
+          status = mapped === 'refunded' ? 'failed' : mapped;
+          await mergeTxDetails(tx.id, details, status);
+          await notifyUser(
+            userId,
+            'Dépôt non abouti',
+            `Votre dépôt de ${Number(tx.amount)} FCFA n'a pas abouti. Vous pouvez réessayer.`,
+            'info'
+          );
+        } else {
+          await mergeTxDetails(tx.id, details);
+        }
+      } catch (err) {
+        // On garde le dépôt en attente : le prochain rafraîchissement réessaiera.
+        console.error('[wallet:deposit:status]', err.code || err.message);
+      }
+    }
+
+    const wallet = await pool.query('SELECT depot FROM wallets WHERE user_id = $1', [userId]);
+    return res.json({
+      reference,
+      status,
+      amount: Number(tx.amount),
+      currency: details.currency || 'XOF',
+      deposit: wallet.rowCount ? Number(wallet.rows[0].depot) : 0,
+      error: details.error || null,
+      payment: paymentView(details),
+    });
+  } catch (err) {
+    console.error('[wallet:deposit:status]', err);
     return res.status(500).json({ error: 'Erreur serveur.' });
   }
 });

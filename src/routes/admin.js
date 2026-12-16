@@ -253,6 +253,11 @@ router.post('/transactions/:id/approve', requireAdmin, async (req, res) => {
     const tx = (await pool.query('SELECT * FROM transactions WHERE id = $1', [id])).rows[0];
     if (!tx) return res.status(404).json({ error: 'Transaction introuvable.' });
     if (tx.status !== 'pending') return res.status(400).json({ error: 'Transaction déjà traitée.' });
+    if (tx.details && tx.details.provider === 'saspay') {
+      return res.status(400).json({
+        error: 'Ce dépôt est traité automatiquement par SasPay. Son statut est mis à jour par le prestataire.',
+      });
+    }
     if (tx.type === 'deposit') {
       await pool.query(
         'INSERT INTO wallets (user_id, depot, revenu) VALUES ($1, $2, 0) ON CONFLICT (user_id) DO UPDATE SET depot = wallets.depot + $2, updated_at = NOW()',
@@ -275,6 +280,11 @@ router.post('/transactions/:id/reject', requireAdmin, async (req, res) => {
     const tx = (await pool.query('SELECT * FROM transactions WHERE id = $1', [id])).rows[0];
     if (!tx) return res.status(404).json({ error: 'Transaction introuvable.' });
     if (tx.status !== 'pending') return res.status(400).json({ error: 'Transaction déjà traitée.' });
+    if (tx.details && tx.details.provider === 'saspay') {
+      return res.status(400).json({
+        error: 'Ce dépôt est traité automatiquement par SasPay. Son statut est mis à jour par le prestataire.',
+      });
+    }
     if (tx.type === 'withdrawal') {
       await pool.query('UPDATE wallets SET revenu = wallets.revenu + $2, updated_at = NOW() WHERE user_id = $1', [tx.user_id, tx.amount]);
     }

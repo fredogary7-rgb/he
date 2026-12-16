@@ -9,4 +9,10 @@ module.exports = {
   REMEMBER_ME_MAX_AGE: 30 * 24 * 60 * 60 * 1000,
   // Mot de passe de l'espace administrateur (à changer en production)
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'kouz-admin-2024',
+  // --- SasPay (paiements Mobile Money) ---
+  // Sandbox par défaut ; en production : https://api.saspay.me/api/v1
+  SASPAY_BASE_URL: (process.env.SASPAY_BASE_URL || 'https://sandbox-api.saspay.me/api/v1').replace(/\/$/, ''),
+  SASPAY_SECRET_KEY: process.env.SASPAY_SECRET_KEY || '',
+  // URL publique du site (utilisée pour le return_url des paiements hébergés)
+  APP_BASE_URL: (process.env.APP_BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, ''),
 };

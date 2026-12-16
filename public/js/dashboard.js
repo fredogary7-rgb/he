@@ -10,14 +10,16 @@
   let historyLoaded = false;
   let productsLoaded = false;
   let currentCountry = null;
+  // Déclarations partagées : doivent être initialisées avant tout rendu différé.
+  let teamSnapshotLink = '';
+  let teamLoading = null;
+  const chartState = { series: [] };
+  const overviewState = { loading: false };
   function showSection(id) {
     sections.forEach((s) => s.classList.toggle('active', s.id === id));
     links.forEach((l) => l.classList.toggle('active', l.dataset.section === id));
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (id === 'team' && !teamLoaded) {
-      teamLoaded = true;
-      loadTeam();
-    }
+    if (id === 'team') ensureTeam(true);
     if (id === 'historique' && !historyLoaded) {
       historyLoaded = true;
       loadHistory(true);
@@ -25,6 +27,12 @@
     if (id === 'produits' && !productsLoaded) {
       productsLoaded = true;
       loadProducts();
+    }
+    if (id === 'accueil') {
+      // Redessine le graphique si la section était masquée au chargement.
+      window.requestAnimationFrame(() => {
+        if (chartState.series.length) drawPerformanceChart(chartState.series);
+      });
     }
   }
 
@@ -37,7 +45,12 @@
   });
 
   const initial = (location.hash || '#accueil').replace('#', '');
-  if (document.getElementById(initial)) showSection(initial);
+  if (document.getElementById(initial)) {
+    // Rendu différé : garantit que toutes les constantes du module
+    // (historique, équipe, graphique) sont initialisées avant le 1er affichage,
+    // même en arrivant directement sur /dashboard#team ou #historique.
+    window.requestAnimationFrame(() => showSection(initial));
+  }
 
   // ---- Avatar du profil (haut à droite) : ouvre la section Profil ----
   const userBtn = document.getElementById('dash-user-btn');
@@ -94,7 +107,319 @@
     el._t = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  // ---- Chargement utilisateur + solde ----
+  // ---- Helpers du tableau de bord PRO ----
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function formatCompact(value) {
+    const n = Number(value) || 0;
+    if (n >= 1000000) {
+      return (n / 1000000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + 'M';
+    }
+    if (n >= 1000) {
+      return (
+        (n / 1000).toLocaleString('fr-FR', {
+          maximumFractionDigits: n >= 10000 ? 0 : 1,
+        }) + 'k'
+      );
+    }
+    return String(n);
+  }
+
+  function niceCeil(value) {
+    if (value <= 0) return 1000;
+    const mag = Math.pow(10, Math.floor(Math.log10(value)));
+    const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10];
+    for (const s of steps) {
+      if (value <= s * mag) return s * mag;
+    }
+    return 10 * mag;
+  }
+
+  function relativeDay(date) {
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime())) return '—';
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const diff = Math.round((today - day) / 86400000);
+    const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (diff === 0) return "Aujourd'hui · " + time;
+    if (diff === 1) return 'Hier · ' + time;
+    if (diff > 1 && diff < 7) return 'Il y a ' + diff + ' jours';
+    return d.toLocaleDateString('fr-FR');
+  }
+
+  // Agrège les revenus + commissions réussis sur 14 jours (7 affichés + 7 précédents).
+  function buildPerformance(transactions) {
+    const DAY = 86400000;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const buckets = new Array(14).fill(0);
+
+    (transactions || []).forEach((t) => {
+      if (t.type !== 'revenue' && t.type !== 'commission') return;
+      if (t.status && t.status !== 'success') return;
+      const d = new Date(t.createdAt);
+      if (Number.isNaN(d.getTime())) return;
+      const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const diff = Math.round((today - day) / DAY);
+      if (diff >= 0 && diff < 14) buckets[diff] += Number(t.amount) || 0;
+    });
+
+    const labels = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+    const series = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * DAY);
+      series.push({
+        label: labels[d.getDay()] + ' ' + String(d.getDate()).padStart(2, '0'),
+        value: buckets[i],
+      });
+    }
+
+    const last7 = buckets.slice(0, 7).reduce((a, b) => a + b, 0);
+    const prev7 = buckets.slice(7, 14).reduce((a, b) => a + b, 0);
+    const trend = prev7 > 0 ? ((last7 - prev7) / prev7) * 100 : last7 > 0 ? 100 : 0;
+    return { series, last7, prev7, trend };
+  }
+
+  function renderTrend(trend, last7, prev7) {
+    const el = document.getElementById('kpi-revenue-trend');
+    if (!el) return;
+    const up = trend > 0.5;
+    const down = trend < -0.5;
+    el.className = 'pro-trend ' + (up ? 'up' : down ? 'down' : 'flat');
+    const sign = up ? '▲' : down ? '▼' : '•';
+    const pct = Math.abs(Math.round(trend * 10) / 10).toLocaleString('fr-FR');
+    const hasData = last7 > 0 || prev7 > 0;
+    el.textContent = sign + ' ' + (hasData ? pct + ' %' : '0 %');
+  }
+
+  function goSection(id) {
+    showSection(id);
+    try {
+      window.history.replaceState(null, '', '#' + id);
+    } catch (e) {}
+  }
+
+  // ---- Graphique de performance (canvas natif, sans dépendance) ----
+
+  function drawPerformanceChart(series) {
+    if (Array.isArray(series)) chartState.series = series;
+    const canvas = document.getElementById('chart-canvas');
+    if (!canvas) return;
+    const wrap = canvas.parentElement;
+    const cssW = wrap ? wrap.clientWidth : 0;
+    const cssH = wrap ? wrap.clientHeight : 0;
+    if (!cssW || !cssH) return; // section masquée : on redessinera à l'ouverture
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const data = chartState.series;
+    const pad = { top: 16, right: 8, bottom: 26, left: 46 };
+    const plotW = Math.max(cssW - pad.left - pad.right, 10);
+    const plotH = Math.max(cssH - pad.top - pad.bottom, 10);
+    // Sur écran étroit, un libellé sur deux pour éviter les chevauchements.
+    const compactLabels = cssW < 430;
+    const maxVal = Math.max.apply(
+      null,
+      data.map((d) => Number(d.value) || 0).concat([0])
+    );
+    const yMax = niceCeil(maxVal);
+
+    // Grille + graduations
+    ctx.font = '10px Poppins, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.top + (plotH * i) / 4;
+      ctx.beginPath();
+      ctx.strokeStyle = i === 4 ? 'rgba(18, 41, 74, 0.12)' : 'rgba(18, 41, 74, 0.06)';
+      ctx.lineWidth = 1;
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + plotW, y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#7c90ab';
+      ctx.fillText(formatCompact(yMax - (yMax * i) / 4), pad.left - 8, y);
+    }
+
+    if (!data.length) return;
+
+    const points = data.map((d, i) => {
+      const x =
+        pad.left + (data.length === 1 ? plotW / 2 : (plotW * i) / (data.length - 1));
+      const ratio = maxVal > 0 ? (Number(d.value) || 0) / yMax : 0;
+      const y = pad.top + plotH - ratio * plotH;
+      return { x, y, value: Number(d.value) || 0, label: d.label };
+    });
+
+    const tracePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i];
+        const b = points[i + 1];
+        const midX = (a.x + b.x) / 2;
+        ctx.bezierCurveTo(midX, a.y, midX, b.y, b.x, b.y);
+      }
+    };
+
+    // Aire sous la courbe
+    tracePath();
+    ctx.lineTo(points[points.length - 1].x, pad.top + plotH);
+    ctx.lineTo(points[0].x, pad.top + plotH);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+    grad.addColorStop(0, 'rgba(59, 130, 246, 0.30)');
+    grad.addColorStop(0.65, 'rgba(59, 130, 246, 0.08)');
+    grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Courbe
+    tracePath();
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(59, 130, 246, 0.35)';
+    ctx.shadowBlur = 10;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Points + libellés de dates
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    points.forEach((p, i) => {
+      const isLast = i === points.length - 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isLast ? 4.5 : 3, 0, 2 * Math.PI);
+      ctx.fillStyle = isLast ? '#3b82f6' : '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = isLast ? '#1d4ed8' : '#7c90ab';
+      const showLabel = !compactLabels || isLast || i % 2 === 0;
+      if (!showLabel) return;
+
+      if (isLast) {
+        // Dernier libellé aligné à droite pour ne pas être coupé au bord du canvas.
+        ctx.textAlign = 'right';
+        ctx.fillText(p.label, p.x + 2, pad.top + plotH + 8);
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillText(p.label, p.x, pad.top + plotH + 8);
+      }
+    });
+  }
+
+  function renderRecentActivity(list) {
+    const box = document.getElementById('recent-list');
+    if (!box) return;
+
+    if (!list || list.length === 0) {
+      box.innerHTML =
+        '<div class="pro-recent-empty">Aucune opération récente.<br><a href="/depot">Faire un premier dépôt</a></div>';
+      return;
+    }
+
+    box.innerHTML = list
+      .map((t) => {
+        const label = HIST_TYPE_LABELS[t.type] || t.type;
+        const statusLabel = HIST_STATUS_LABELS[t.status] || t.status;
+        const positive =
+          t.type === 'deposit' || t.type === 'revenue' || t.type === 'commission';
+        return (
+          '<div class="pro-recent-item" data-id="' + t.id + '" role="button" tabindex="0">' +
+          '<span class="pro-recent-icon ' + t.type + '">' + (HIST_ICONS[t.type] || '') + '</span>' +
+          '<span class="pro-recent-info">' +
+          '<span class="pro-recent-title">' + label + '</span>' +
+          '<span class="pro-recent-meta">' + (t.reference || 'Sans référence') + ' · ' + relativeDay(t.createdAt) + '</span>' +
+          '</span>' +
+          '<span class="pro-recent-right">' +
+          '<b class="pro-recent-amount ' + (positive ? 'positive' : 'negative') + '">' +
+          (positive ? '+' : '−') + formatMoney(t.amount) + ' FCFA</b>' +
+          '<span class="pro-status ' + t.status + '">' + statusLabel + '</span>' +
+          '</span>' +
+          '</div>'
+        );
+      })
+      .join('');
+
+    box.querySelectorAll('.pro-recent-item').forEach((el) => {
+      const open = () => {
+        const t = list.find((x) => String(x.id) === el.dataset.id);
+        openHistoryDetail(t);
+      };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
+      });
+    });
+  }
+
+
+  // ---- Vue d'ensemble (cockpit d'accueil) ----
+  async function loadOverview(manual) {
+    if (overviewState.loading) return;
+    overviewState.loading = true;
+    const btn = document.getElementById('pro-refresh');
+    if (btn && manual) btn.classList.add('spinning');
+
+    try {
+      const [walletRes, historyRes, teamRes] = await Promise.allSettled([
+        loadJSON('/api/wallet'),
+        loadJSON('/api/history?period=30&limit=100'),
+        loadJSON('/api/team'),
+      ]);
+
+      if (walletRes.status === 'fulfilled') {
+        const w = walletRes.value || {};
+        animateNumber(document.getElementById('depot-balance'), Number(w.depot) || 0);
+        animateNumber(document.getElementById('revenu-balance'), Number(w.revenu) || 0);
+      }
+
+      if (historyRes.status === 'fulfilled') {
+        const h = historyRes.value || {};
+        const transactions = h.transactions || [];
+        const perf = buildPerformance(transactions);
+        renderRecentActivity(transactions.slice(0, 5));
+        drawPerformanceChart(perf.series);
+        setText('chart-total', formatMoney(perf.last7) + ' FCFA');
+        animateNumber(document.getElementById('kpi-revenue-7'), perf.last7);
+        renderTrend(perf.trend, perf.last7, perf.prev7);
+        const empty = document.getElementById('chart-empty');
+        if (empty) empty.hidden = perf.last7 > 0;
+      }
+
+      if (teamRes.status === 'fulfilled') applyTeamData(teamRes.value);
+
+      const stamp = new Date().toLocaleTimeString('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setText('pro-updated', 'Mis à jour à ' + stamp);
+    } finally {
+      overviewState.loading = false;
+      if (btn && manual) setTimeout(() => btn.classList.remove('spinning'), 450);
+    }
+  }
+
+  // ---- Chargement utilisateur + initialisation ----
   async function init() {
     let user;
     try {
@@ -108,24 +433,30 @@
     const flag = c ? c.flag : '🌍';
     currentCountry = user.country;
 
-    document.getElementById('nav-user').textContent = flag + ' ' + user.phone;
-    document.getElementById('user-name').textContent = user.phone;
-    document.getElementById('welcome-name').textContent = user.phone;
-    document.getElementById('welcome-flag').textContent = flag;
-    document.getElementById('welcome-loc').textContent = user.country;
-    document.getElementById('profile-country').textContent = flag + ' ' + user.country;
-    document.getElementById('profile-phone').textContent = user.phone;
+    setText('nav-user', flag + ' ' + user.phone);
+    setText('user-name', user.phone);
+    setText('welcome-name', user.phone);
+    setText('welcome-flag', flag);
+    setText('welcome-loc', user.country);
+    setText('profile-country', flag + ' ' + user.country);
+    setText('profile-phone', user.phone);
 
-    let wallet = { depot: 0, revenu: 0 };
-    try { wallet = await loadJSON('/api/wallet'); } catch (e) {}
-    animateNumber(document.getElementById('depot-balance'), wallet.depot);
-    animateNumber(document.getElementById('revenu-balance'), wallet.revenu);
+    const today = new Date().toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    setText('pro-date', today.charAt(0).toUpperCase() + today.slice(1));
 
     // Badge de notifications (non lues)
     try {
       const notifData = await loadJSON('/api/notifications?limit=1');
       updateNotifBadge(notifData.unread);
     } catch (e) {}
+
+    // Cockpit : portefeuille + historique 30 jours + équipe en parallèle.
+    loadOverview(false);
   }
 
   // ---- Bannière défilante (dépôts / retraits) ----
@@ -290,7 +621,7 @@
   spinBtn.addEventListener('click', spin);
   loadWheelStatus();
 
-  // ---- Popup d'informations (affiché à chaque visite) ----
+  // ---- Popup d'informations (une fois par session) ----
   (function initInfoModal() {
     const modal = document.getElementById('info-modal');
     if (!modal) return;
@@ -315,8 +646,18 @@
     if (ctaBtn) ctaBtn.addEventListener('click', closeModal);
     if (backdrop) backdrop.addEventListener('click', closeModal);
 
-    // Apparition automatique à l'arrivée sur le dashboard.
-    openModal();
+    // Affiché automatiquement à la première visite de la session uniquement,
+    // pour ne pas gêner l'usage quotidien du tableau de bord.
+    let alreadySeen = false;
+    try {
+      alreadySeen = sessionStorage.getItem('kouz-info-seen') === '1';
+    } catch (e) {}
+    if (!alreadySeen) {
+      openModal();
+      try {
+        sessionStorage.setItem('kouz-info-seen', '1');
+      } catch (e) {}
+    }
   })();
 
   // ---- Page Team ----
@@ -396,33 +737,57 @@
     }
   }
 
-  async function loadTeam() {
-    const listEl = document.getElementById('team-members-list');
-    if (listEl) listEl.innerHTML = '<div class="team-state">Chargement de votre équipe…</div>';
-
-    let data;
-    try {
-      data = await loadJSON('/api/team');
-    } catch (e) {
-      if (listEl) {
-        listEl.innerHTML = '<div class="team-state error">Impossible de charger votre équipe. Réessayez plus tard.</div>';
-      }
-      return;
-    }
-
+  // Applique les données d'équipe à la fois à la section Team et au cockpit d'accueil.
+  function applyTeamData(data) {
+    if (!data || !data.stats) return;
     const fullLink = window.location.origin + data.referralLink;
-    const linkEl = document.getElementById('team-link');
-    if (linkEl) linkEl.textContent = fullLink;
+    teamSnapshotLink = fullLink;
 
-    document.getElementById('stat-team').textContent = formatMoney(data.stats.teamMembers);
-    document.getElementById('stat-direct').textContent = formatMoney(data.stats.directReferrals);
-    document.getElementById('stat-active').textContent = formatMoney(data.stats.activeMembers);
-    document.getElementById('stat-commissions').textContent =
-      formatMoney(data.stats.commissions) + ' FCFA';
+    setText('team-link', fullLink);
+    setText('stat-team', formatMoney(data.stats.teamMembers));
+    setText('stat-direct', formatMoney(data.stats.directReferrals));
+    setText('stat-active', formatMoney(data.stats.activeMembers));
+    setText('stat-commissions', formatMoney(data.stats.commissions) + ' FCFA');
+
+    // Snapshot affiché sur l'accueil
+    setText('kpi-team', formatMoney(data.stats.teamMembers));
+    setText('kpi-team-direct', formatMoney(data.stats.directReferrals));
+    setText('kpi-team-active', formatMoney(data.stats.activeMembers));
+    setText('kpi-team-total', formatMoney(data.stats.teamMembers));
+    setText('kpi-team-commissions', formatMoney(data.stats.commissions) + ' FCFA');
+    setText('pro-ref-link', fullLink);
 
     renderTeamLevels(data.levels);
     teamMembers = data.members || [];
     renderTeamMembers();
+    teamLoaded = true;
+  }
+
+  // Charge l'équipe une seule fois (promesse partagée entre l'accueil et l'onglet Team).
+  function ensureTeam(showLoading) {
+    if (teamLoaded) return Promise.resolve();
+    if (teamLoading) return teamLoading;
+
+    const listEl = document.getElementById('team-members-list');
+    if (showLoading && listEl) {
+      listEl.innerHTML = '<div class="team-state">Chargement de votre équipe…</div>';
+    }
+
+    teamLoading = loadJSON('/api/team')
+      .then((data) => {
+        applyTeamData(data);
+      })
+      .catch(() => {
+        if (listEl) {
+          listEl.innerHTML =
+            '<div class="team-state error">Impossible de charger votre équipe. Réessayez plus tard.</div>';
+        }
+      })
+      .finally(() => {
+        teamLoading = null;
+      });
+
+    return teamLoading;
   }
 
   function showCopyFeedback(msg) {
@@ -1112,6 +1477,64 @@
   if (withdrawSubmit) withdrawSubmit.addEventListener('click', submitWithdraw);
   if (withdrawAmount) withdrawAmount.addEventListener('input', updateWithdrawRecap);
   if (withdrawPhone) withdrawPhone.addEventListener('input', updateWithdrawRecap);
+
+  // ---- Cockpit d'accueil : interactions ----
+  const proRefreshBtn = document.getElementById('pro-refresh');
+  if (proRefreshBtn) proRefreshBtn.addEventListener('click', () => loadOverview(true));
+
+  const proCopyRefBtn = document.getElementById('pro-copy-ref');
+  if (proCopyRefBtn) {
+    proCopyRefBtn.addEventListener('click', async () => {
+      if (!teamSnapshotLink) return;
+      try {
+        await navigator.clipboard.writeText(teamSnapshotLink);
+        proCopyRefBtn.textContent = 'Lien copié !';
+        proCopyRefBtn.classList.add('copied');
+        setTimeout(() => {
+          proCopyRefBtn.textContent = 'Copier le lien';
+          proCopyRefBtn.classList.remove('copied');
+        }, 2200);
+      } catch (e) {
+        showToast('Copie impossible automatiquement.', 'error');
+      }
+    });
+  }
+
+  const proSeeHistory = document.getElementById('pro-see-history');
+  if (proSeeHistory) proSeeHistory.addEventListener('click', () => goSection('historique'));
+
+  const proSeeTeam = document.getElementById('pro-see-team');
+  if (proSeeTeam) proSeeTeam.addEventListener('click', () => goSection('team'));
+
+  const proInviteBtn = document.getElementById('pro-invite-btn');
+  if (proInviteBtn) proInviteBtn.addEventListener('click', () => goSection('team'));
+
+  const proSidebarInvite = document.getElementById('pro-sidebar-invite');
+  if (proSidebarInvite) proSidebarInvite.addEventListener('click', () => goSection('team'));
+
+  const proSpinJump = document.getElementById('pro-spin-jump');
+  if (proSpinJump) {
+    proSpinJump.addEventListener('click', () => {
+      goSection('accueil');
+      const wheel = document.getElementById('wheel-canvas');
+      const wheelCard = wheel ? wheel.closest('.wheel-card') : null;
+      if (wheelCard) wheelCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  // Redessine le graphique après un redimensionnement (debounce).
+  let chartResizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(chartResizeTimer);
+    chartResizeTimer = setTimeout(() => {
+      if (chartState.series.length) drawPerformanceChart(chartState.series);
+    }, 180);
+  });
+
+  // Actualisation automatique du cockpit (uniquement si l'onglet est visible).
+  setInterval(() => {
+    if (document.visibilityState === 'visible') loadOverview(false);
+  }, 60000);
 
   // ---- Démarrage ----
   buildTicker();
