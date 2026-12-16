@@ -250,8 +250,9 @@ router.get('/transactions', requireAdmin, async (req, res) => {
 // Approuver une transaction en attente (dépôt ou retrait).
 router.post('/transactions/:id/approve', requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id, 10);
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     const tx = (await client.query('SELECT * FROM transactions WHERE id = $1 FOR UPDATE', [id])).rows[0];
     if (!tx) {
@@ -294,11 +295,13 @@ router.post('/transactions/:id/approve', requireAdmin, async (req, res) => {
     });
     return res.json({ success: true, commissions: commissions.length });
   } catch (err) {
-    try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
+    }
     console.error('[admin:approve]', err);
     return res.status(500).json({ error: 'Erreur serveur.' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
