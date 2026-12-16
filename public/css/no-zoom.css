@@ -1,0 +1,23 @@
+/* ============================================================
+   KOUZ HOUS — Verrouillage du zoom (mobile)
+   Chargé après les styles de chaque page.
+   ============================================================ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+body {
+  touch-action: manipulation;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+summary,
+label {
+  touch-action: manipulation;
+}

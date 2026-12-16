@@ -2,40 +2,306 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f9ff" />
+  <meta name="description" content="KOUZ HOUS — investissement en FCFA, dépôts et retraits Mobile Money, offres VIP à revenus quotidiens sur 100 jours." />
   <title>KOUZ HOUS — Investissement FCFA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/pages.css?v=1" />
+  <link rel="stylesheet" href="/css/index.css?v=1" />
+  <link rel="stylesheet" href="/css/no-zoom.css?v=1" />
 </head>
-<body class="page-shell">
-  <nav class="page-nav">
-    <div class="brand-logo">K</div>
-    <div class="nav-links">
-      <a class="btn-outline" href="/login">Connexion</a>
-      <a class="btn-solid" href="/register">Créer un compte</a>
-    </div>
-  </nav>
+<body class="page-body index-body">
+  <header class="shell-topbar land-topbar">
+    <div class="shell-topbar-inner">
+      <a href="/" class="shell-brand">
+        <span class="shell-mark">K</span>
+        <span class="shell-brand-name">KOUZ <b>HOUS</b></span>
+      </a>
 
-  <main class="hero">
-    <h1>KOUZ <span class="accent">HOUS</span></h1>
-    <p>Investissez en FCFA, gérez votre capital en toute confiance et payez via Mobile Money.</p>
-    <div class="hero-actions">
-      <a class="btn-solid" href="/register">Commencer à investir</a>
-      <a class="btn-outline" href="/login">J'ai déjà un compte</a>
+      <nav class="land-nav" aria-label="Navigation">
+        <a href="#offres">Offres VIP</a>
+        <a href="#fonctionnalites">Fonctionnalités</a>
+        <a href="#etapes">Comment ça marche</a>
+        <a href="/faq">FAQ</a>
+      </nav>
+
+      <div class="land-actions">
+        <a id="nav-login" href="/login" class="btn ghost">Connexion</a>
+        <a id="nav-register" href="/register" class="btn primary">Créer un compte</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell-main land-main">
+    <section class="land-hero">
+      <div class="land-hero-text">
+        <p class="page-eyebrow">Investissement FCFA · Afrique de l'Ouest</p>
+        <h1>Faites fructifier votre capital, <span class="accent">simplement</span>.</h1>
+        <p>Dépôts et retraits Mobile Money, offres VIP à revenus quotidiens et parrainage sur 3 niveaux — le tout depuis votre téléphone.</p>
+        <div class="land-actions-hero">
+          <a id="hero-primary" href="/register" class="btn primary">Créer mon compte</a>
+          <a id="hero-secondary" href="/login" class="btn ghost">J'ai déjà un compte</a>
+        </div>
+        <div class="land-trust">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> 6 pays</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg> Paiements SasPay</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Revenus 100 jours</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Support intégré</span>
+        </div>
+      </div>
+
+      <div class="land-visual" aria-hidden="true">
+        <div class="land-phone">
+          <div class="land-phone-top">
+            <span class="land-dot"></span> Mon portefeuille
+            <span class="land-live">En direct</span>
+          </div>
+          <div class="land-phone-balance">
+            <span>Solde dépôt</span>
+            <b>125 000 FCFA</b>
+          </div>
+          <div class="land-chart">
+            <span style="height:38%"></span>
+            <span style="height:54%"></span>
+            <span style="height:44%"></span>
+            <span style="height:66%"></span>
+            <span style="height:58%"></span>
+            <span style="height:76%"></span>
+            <span style="height:92%"></span>
+          </div>
+          <div class="land-phone-mini">
+            <div><span>Revenus 7 jours</span><b>+16 300 FCFA</b></div>
+            <div><span>Mon équipe</span><b>3 membres</b></div>
+          </div>
+        </div>
+        <img class="land-float-img" src="/images/moto1.jpg" alt="Offre VIP KOUZ HOUS" />
+        <div class="land-float-badge">VIP1 · +600 FCFA / jour</div>
+      </div>
+    </section>
+
+    <div class="stats-grid">
+      <div class="page-card stat-card">
+        <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+        <b>6</b><span>pays couverts</span>
+      </div>
+      <div class="page-card stat-card">
+        <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+        <b>100 %</b><span>Mobile Money</span>
+      </div>
+      <div class="page-card stat-card">
+        <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+        <b>100</b><span>jours de revenus</span>
+      </div>
+      <div class="page-card stat-card">
+        <span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        <b>3</b><span>niveaux de parrainage</span>
+      </div>
     </div>
 
-    <div class="hero-gallery">
-      <img src="/images/casque.jpg" alt="Casque" />
-      <img src="/images/moto1.jpg" alt="Moto" />
-      <img src="/images/velo.jpg" alt="Vélo" />
-      <img src="/images/rol.jpg" alt="Roller" />
-      <img src="/images/pous.jpg" alt="Poussette" />
-      <img src="/images/vent.jpg" alt="Ventilateur" />
-    </div>
+    <section id="fonctionnalites" class="land-section">
+      <div class="land-section-head">
+        <div>
+          <h2>Tout ce qu'il faut pour investir</h2>
+          <p>Une plateforme simple, sécurisée et pensée pour le Mobile Money.</p>
+        </div>
+        <a href="/a-propos" class="land-section-link">En savoir plus →</a>
+      </div>
+
+      <div class="features-grid">
+        <article class="page-card feature-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+          <h3>Dépôts Mobile Money</h3>
+          <p>Rechargez votre solde via SasPay (Togocel, Moov, MTN, Orange, Wave, Celtiis, Mobi Cash).</p>
+        </article>
+        <article class="page-card feature-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
+          <h3>Offres VIP</h3>
+          <p>8 plans de 3 000 à 600 000 FCFA avec un revenu quotidien sur 100 jours.</p>
+        </article>
+        <article class="page-card feature-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span>
+          <h3>Retraits rapides</h3>
+          <p>Retirez vos gains vers votre portefeuille Mobile Money, avec un suivi dans l'historique.</p>
+        </article>
+        <article class="page-card feature-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <h3>Parrainage 3 niveaux</h3>
+          <p>Gagnez 10 %, 3 % et 1 % sur les dépôts de votre équipe, sur trois générations.</p>
+        </article>
+        <article class="page-card feature-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span>
+          <h3>Sécurité</h3>
+          <p>Paiements opérés par SasPay et validation systématique sur votre téléphone.</p>
+        </article>
+        <article class="page-card feature-card">
+          <span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+          <h3>Support intégré</h3>
+          <p>Échangez directement avec le service client depuis votre espace membre.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="offres" class="land-section">
+      <div class="land-section-head">
+        <div>
+          <h2>Nos offres VIP</h2>
+          <p>Des plans accessibles à tous les budgets, avec un revenu quotidien sur 100 jours.</p>
+        </div>
+        <a href="/register" id="products-link" class="land-section-link">Voir les produits →</a>
+      </div>
+      <div id="home-products" class="home-products">
+        <div class="home-products-loading">Chargement des offres…</div>
+      </div>
+    </section>
+
+
+    <section id="etapes" class="land-section page-card land-steps">
+      <h2>Comment ça marche</h2>
+      <div class="steps-grid">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <b>Créez votre compte</b>
+          <span>Inscription rapide et bonus d'inscription offert.</span>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <b>Déposez</b>
+          <span>Rechargez votre solde via Mobile Money (SasPay).</span>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <b>Investissez</b>
+          <span>Choisissez l'offre VIP adaptée à votre budget.</span>
+        </div>
+        <div class="step-item">
+          <span class="step-num">4</span>
+          <b>Suivez vos gains</b>
+          <span>Consultez vos revenus et développez votre équipe.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band land-cta">
+      <div>
+        <h2>Prêt à commencer ?</h2>
+        <p>Créez votre compte en quelques minutes et faites votre premier dépôt Mobile Money.</p>
+      </div>
+      <div class="cta-actions">
+        <a id="cta-primary" href="/register" class="btn primary">Créer mon compte</a>
+        <a id="cta-secondary" href="/login" class="btn gold">Se connecter</a>
+      </div>
+    </section>
   </main>
 
-  <script src="/js/common.js"></script>
+  <footer class="shell-footer">
+    <span>© 2026 KOUZ HOUS — Investissement FCFA</span>
+    <nav>
+      <a href="/faq">FAQ</a>
+      <a href="/conditions">Conditions</a>
+      <a href="/a-propos">À propos</a>
+      <a href="/vip">Programme VIP</a>
+      <a href="/espace-client">Service client</a>
+    </nav>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var authed = false;
+
+      function money(n) {
+        return Number(n || 0).toLocaleString('fr-FR');
+      }
+
+      function esc(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function setAuthUI() {
+        var links = [
+          ['nav-login', '/dashboard', 'Mon espace'],
+          ['nav-register', '/depot', 'Faire un dépôt'],
+          ['hero-primary', '/depot', 'Faire un dépôt'],
+          ['hero-secondary', '/dashboard', 'Mon tableau de bord'],
+          ['cta-primary', '/depot', 'Faire un dépôt'],
+          ['cta-secondary', '/dashboard#produits', 'Voir les produits'],
+          ['products-link', '/dashboard#produits', 'Voir les produits →'],
+        ];
+        links.forEach(function (item) {
+          var el = document.getElementById(item[0]);
+          if (el) {
+            el.href = item[1];
+            el.textContent = item[2];
+          }
+        });
+        updateProductLinks();
+      }
+
+      function updateProductLinks() {
+        if (!authed) return;
+        document.querySelectorAll('.home-product-cta').forEach(function (a) {
+          a.href = '/dashboard#produits';
+          a.textContent = 'Investir';
+        });
+      }
+
+      async function loadAuth() {
+        try {
+          var res = await fetch('/api/auth/me');
+          if (!res.ok) return;
+          var data = await res.json();
+          if (data.authenticated) {
+            authed = true;
+            setAuthUI();
+          }
+        } catch (e) {}
+      }
+
+      function productCard(p) {
+        return (
+          '<article class="home-product">' +
+          '<div class="home-product-top">' +
+          '<img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy" />' +
+          '<span class="home-product-badge">' + esc(p.durationDays) + ' jours</span>' +
+          '</div>' +
+          '<div class="home-product-body">' +
+          '<h3>' + esc(p.name) + '</h3>' +
+          '<div class="home-product-price">' + money(p.price) + ' <span>FCFA</span></div>' +
+          '<div class="home-product-meta"><span>Revenu / jour</span><b>+' + money(p.dailyRevenue) + ' FCFA</b></div>' +
+          '<a class="home-product-cta" href="/register">Investir</a>' +
+          '</div></article>'
+        );
+      }
+
+      async function loadProducts() {
+        var grid = document.getElementById('home-products');
+        if (!grid) return;
+        try {
+          var res = await fetch('/api/products');
+          var data = await res.json();
+          var products = data.products || [];
+          if (!products.length) throw new Error('empty');
+          grid.innerHTML = products.map(productCard).join('');
+          updateProductLinks();
+        } catch (e) {
+          grid.innerHTML =
+            '<div class="home-products-error">Les offres seront bientôt disponibles. ' +
+            '<a href="/register">Créer un compte</a></div>';
+        }
+      }
+
+      loadAuth();
+      loadProducts();
+    })();
+  </script>
+
+  <script src="/js/no-zoom.js?v=1" defer></script>
 </body>
 </html>
+
