@@ -621,7 +621,7 @@
   spinBtn.addEventListener('click', spin);
   loadWheelStatus();
 
-  // ---- Popup d'informations (une fois par session) ----
+  // ---- Popup d'informations (à chaque visite du dashboard) ----
   (function initInfoModal() {
     const modal = document.getElementById('info-modal');
     if (!modal) return;
@@ -646,18 +646,13 @@
     if (ctaBtn) ctaBtn.addEventListener('click', closeModal);
     if (backdrop) backdrop.addEventListener('click', closeModal);
 
-    // Affiché automatiquement à la première visite de la session uniquement,
-    // pour ne pas gêner l'usage quotidien du tableau de bord.
-    let alreadySeen = false;
-    try {
-      alreadySeen = sessionStorage.getItem('kouz-info-seen') === '1';
-    } catch (e) {}
-    if (!alreadySeen) {
-      openModal();
-      try {
-        sessionStorage.setItem('kouz-info-seen', '1');
-      } catch (e) {}
-    }
+    // Réaffiche aussi le popup si le navigateur restaure la page depuis son cache.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) openModal();
+    });
+
+    // Affiché à chaque visite du dashboard.
+    openModal();
   })();
 
   // ---- Page Team ----

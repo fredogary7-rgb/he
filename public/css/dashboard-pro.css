@@ -1582,17 +1582,26 @@ body.pro-dash {
 }
 .pro-dash .withdraw-close:hover { background: #e3efff; color: var(--pro-blue-strong); }
 
-.pro-dash .dash-modal-img { background: #eef6ff; }
+.pro-dash .dash-modal-img {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  height: 132px;
+  flex-shrink: 0;
+  background: #eaf3ff;
+}
 .pro-dash .dash-modal-img img {
-  opacity: 0.32;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 96%);
-  mask-image: linear-gradient(180deg, #000 0%, transparent 96%);
+  opacity: 0.92;
+  object-position: center;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
 }
 .pro-dash .dash-modal-img::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, #ffffff 96%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.12) 55%, #ffffff 100%);
 }
 
 .pro-dash .ticker-head { color: #5f7594; border-bottom-color: #eef4fc; }
