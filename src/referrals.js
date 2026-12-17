@@ -2,7 +2,7 @@
 // KOUZ HOUS — Commissions de parrainage (3 niveaux)
 // ============================================================
 const REFERRAL_LEVELS = [
-  { level: 1, rate: 15, label: 'Filleuls directs' },
+  { level: 1, rate: 25, label: 'Filleuls directs' },
   { level: 2, rate: 3, label: 'Filleuls de vos filleuls' },
   { level: 3, rate: 1, label: 'Troisième génération' },
 ];
