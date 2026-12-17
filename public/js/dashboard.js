@@ -397,7 +397,7 @@
         const h = historyRes.value || {};
         const transactions = h.transactions || [];
         const perf = buildPerformance(transactions);
-        renderRecentActivity(transactions.slice(0, 5));
+        renderRecentActivity(transactions.slice(0, 2));
         drawPerformanceChart(perf.series);
         setText('chart-total', formatMoney(perf.last7) + ' FCFA');
         animateNumber(document.getElementById('kpi-revenue-7'), perf.last7);
